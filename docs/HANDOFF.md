@@ -68,6 +68,9 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - Compared with the old code on the same inputs (stop words, backchannels and laughter over about 100 texts, the judge over timelines at four moods, delivery styles, pauses, and the Talker over 11 scenarios with cut-offs, merging, early replies used and missed, waiting while the owner talks, errors, silence and speaking first): 1142 checks, 0 differences. The dialogue comparison still gives 376, 0.
   - `nimbi-audio-in` and `nimbi-audio-out` now use the kernel; the owner set `NIMBI_READ_TOKEN` on both and their CI passes.
 
+- 2026-11-24: **speaking first in a call is in the brain** (`InitiativeModule`, `[initiative]`). After each reply a timer by the header's wait; then a judge (the persona's `speak-judge.md`) scores the moment and the score is the chance; not now means looking again when the silence has doubled. No chasing after an unanswered first line (and longer waits), a minimum gap, nothing after the owner's goodbye, in an empty call or while they type, and the "thin answers" note. How she speaks first (the weighted styles) and the judge's texts are in the persona (`[initiative]`); goodbyes and set phrases in the language pack (`[phrases]`). The talk service gained `addProactiveContext` and `lines`; `brain.heard` says whether it came by voice or text. Compared with the old code (styles, goodbyes, content after set phrases, the judge's request and score): the talk comparison is now 1421 checks, 0 differences.
+  - Not yet: speaking first by DM (it decides from memory: closeness, open topics, the last talk), greeting on join (with presence), topic candidates (with memory).
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -92,7 +95,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - When closeness (the relationship part of memory) is ported: take "話し相手は「…」" (the partner line) out of the persona prompt and say who is talking in the relationship block instead, with their closeness. Until then the partner line stays (only the owner is heard and read, so it is still true). Decided with the owner 2026-11-24.
 
-- Step 5 goes on with initiative (speaking first in voice and by DM), presence (joining, greeting, goodbye) and memory, then nimbi-desktop assembles everything for a headless run without voice.
+- Step 5 goes on with presence (joining, greeting, goodbye), answering text (DMs and channels), memory, and then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
 
 Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; nimbi-desktop only assembles. The real Discord run happens with the owner, at the latest in step 6.
 
