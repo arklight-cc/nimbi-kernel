@@ -17,6 +17,7 @@ nimbi-kernel: the kernel and drivers of nimbi, a base for AI characters (design:
 ## Current state
 
 - 2026-11-24: design agreed (`docs/DESIGN.md`). Skeleton: pnpm workspace, TypeScript, Vitest, GitHub Actions (Windows, Linux), the private-information pre-commit check with tests.
+- 2026-11-24: ported `audio-in` (utterance segmenter) and `audio-out` (mixer, Opus send stream) with their tests, comments in English.
 
 ## Next
 
