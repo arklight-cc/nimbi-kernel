@@ -58,6 +58,8 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - Persona `.md` texts are read with CRLF turned into LF, so a Windows checkout gives the same text.
   - Changed on purpose (asked by the owner, 2026-11-24): the persona no longer says she talks "on Discord" or that it is "a call at home, among family only", and the trait line about the person running her (liking them but teasing them as a sloppy developer) is removed: how she treats someone comes from closeness (the relationship stages ported with memory), not from a fixed line. The comparison script undoes exactly these two changes before comparing and still finds 0 differences.
 
+- 2026-11-24: **mood is in the brain.** `PersonaModule` (`[persona]`: dir, langDir, name, userName, extraPrompt; refuses a persona and pack in different languages) provides `persona`; `MoodModule` provides `mood`, follows `brain.feeling` events and emits `brain.mood`; `mood [0-1]` command. Baseline, pull and the shift per feeling are in the persona (`[mood]`). The brain's own events and services are declared in `src/events.ts`. Mood matches the old formula (comparison now 376 checks, 0 differences).
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -66,6 +68,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - Memory embedding settings moved from `[memory.embed]` to `[embed]`. `loadEmbedder` takes the measuring texts (pass Japanese ones for a Japanese setup; synthesis time depends on the language). The Qwen3 embedding instruction is English now (bge-m3, the chosen model, has no prefix, so stored vectors are unaffected).
 - Renamed: `tidyJa` -> `tidyCjk`, `normalizeJa` -> `normalizeForScore`.
 - Persona (Japanese): the three changes above were made on purpose; everything else in the prompt is the old text.
+- `mood` command: messages are English, and setting it no longer prints how many seconds until she stops (that belongs to barge-in; it comes back with barge-in).
 - Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
 - Discord: `stay`, `voiceChannelId`, `channelWindowMinutes` and `leaveAfterMs` are the character's settings now (which call to join, when to answer in a channel). `discord.voice = false` replaces `--no-join`.
 - Discord: a channel message that was only the bot's mention arrives as empty text with `mentioned: true` (the old app turned it into a Japanese note; the character does that now).
