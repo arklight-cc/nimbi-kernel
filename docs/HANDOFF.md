@@ -66,7 +66,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - `nimbi-tts`: the conversation voice applies the speaking pace (`speed`, `speedByLength`) before the jitter, as the old bot's synth did.
   - `nimbi-brain` `TalkModule` (`[talk]` with `[talk.bargein]`; `talk` service; `chat`, `stop`, `forget` commands; `brain.heard` and `brain.said` events): the old listen and talk flow and the barge-in judge. Stop words, backchannels, fillers and laughter come from the language pack (`[heard]`), the delivery per move and the laughter texts from the persona (`[delivery]`, `dialogue.laughed`, `dialogue.laughing`). Other modules add to what goes with a reply through `talk.addContext` (memory will).
   - Compared with the old code on the same inputs (stop words, backchannels and laughter over about 100 texts, the judge over timelines at four moods, delivery styles, pauses, and the Talker over 11 scenarios with cut-offs, merging, early replies used and missed, waiting while the owner talks, errors, silence and speaking first): 1142 checks, 0 differences. The dialogue comparison still gives 376, 0.
-  - `nimbi-audio-in` and `nimbi-audio-out` now use the kernel, so their CI needs the repository secret `NIMBI_READ_TOKEN` too.
+  - `nimbi-audio-in` and `nimbi-audio-out` now use the kernel; the owner set `NIMBI_READ_TOKEN` on both and their CI passes.
 
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
