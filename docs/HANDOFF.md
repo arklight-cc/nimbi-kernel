@@ -45,6 +45,9 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - `nimbi-turn`: Smart Turn v3.2 in a child process as the `turn` service. Without the model it provides nothing and logs where to get it. The real model runs in the tests here.
   - `nimbi-discord`: `voice` and `text` services. Login (falls back without the Message Content intent), join and rejoin with backoff, the owner's voice as 16 kHz mono events (the receive stream is reopened when a bad packet closes it), one Opus stream played all the time from the given `FrameSource`, owner-only messages and typing, DMs and channels, reactions to recent messages, moved/removed detection, slash commands made from the kernel's commands. The libraries load (opusscript, @noble/ciphers, DAVE via @snazzah/davey); only the parts without a network are tested.
   - A real run needs the bot token, so it waits for the owner (the old bot uses the same bot; running both at once would double-receive).
+- 2026-11-24: **every service shape is in the kernel** (0.3.0: `stt`, `tts`, `llm`, `embed` added). The modules' own types are now the kernel's (`TtsProvider` = `TtsService`, `LlmProvider`, request and result types re-exported). Modules gained `wants` (used when present, no warning when missing).
+  - Each of stt, tts, llm and embed has a kernel module (`SttModule`, `TtsModule`, `LlmModule`, `EmbedModule`). As in the old bot, a part that cannot load is logged and left out instead of stopping startup: stt and tts provide nothing, llm reports unconfigured roles, embed loads in the background (embed() waits; a failure is its error).
+  - `EmbedModule` wants `tts` so the first GPU/CPU measurement includes the delay to speech synthesis, as before. It measures with the English sample texts; a Japanese setup's own texts come with the language pack.
 
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
@@ -61,7 +64,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9. Next: move the `stt`, `tts`, `llm` and `embed` service shapes into the kernel's contracts, then step 5 (the character into nimbi-desktop, with `nimbi-memory`). The real Discord run happens with the owner, at the latest in step 6.
+Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into nimbi-desktop, with `nimbi-memory`. The real Discord run happens with the owner, at the latest in step 6.
 
 ## Open
 

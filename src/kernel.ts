@@ -20,6 +20,8 @@ export interface NimbiModule {
   readonly provides: readonly string[];
   /** Services it uses. Missing ones are reported at startup; the module still starts. */
   readonly needs: readonly string[];
+  /** Services it uses when present (started first when present, not reported when missing). */
+  readonly wants?: readonly string[];
   start(ctx: ModuleContext): Promise<void>;
   stop(): Promise<void>;
 }
@@ -82,6 +84,10 @@ export function orderModules(mods: readonly NimbiModule[]): { order: NimbiModule
       const p = provider.get(need);
       if (!p) missing.push({ id: m.id, service: need });
       else if (p !== m) visit(p, [...path, m.id]);
+    }
+    for (const want of m.wants ?? []) {
+      const p = provider.get(want);
+      if (p && p !== m) visit(p, [...path, m.id]);
     }
     state.set(m, 'done');
     order.push(m);

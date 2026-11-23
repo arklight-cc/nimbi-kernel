@@ -88,6 +88,12 @@ describe('orderModules', () => {
     expect(orderModules(mods).order.map((m) => m.id)).toEqual(['llm', 'tts', 'character', 'logger']);
   });
 
+  it('starts what a module wants first when present, and does not report it when missing', () => {
+    const embed = { ...fake('embed'), wants: ['tts'] };
+    expect(orderModules([embed, fake('tts', { provides: ['tts'] })]).order.map((m) => m.id)).toEqual(['tts', 'embed']);
+    expect(orderModules([embed])).toMatchObject({ missing: [] });
+  });
+
   it('reports needs nobody provides', () => {
     expect(orderModules([fake('character', { needs: ['tts'] })]).missing).toEqual([{ id: 'character', service: 'tts' }]);
   });

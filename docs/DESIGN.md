@@ -101,6 +101,7 @@ interface NimbiModule {
   readonly configSection?: string;  // the config section it reads, e.g. "stt" (defaults to the id)
   readonly provides: string[];      // e.g. ["stt"]: services other modules may use
   readonly needs: string[];         // e.g. ["llm", "tts"]: reported at startup when missing
+  readonly wants?: string[];        // used when present: started first, not reported when missing
   start(ctx: ModuleContext): Promise<void>;
   stop(): Promise<void>;
 }
@@ -127,7 +128,7 @@ interface ModuleContext {
 
 The old bot's provider interfaces (SttProvider, TtsProvider, LlmProvider, Embedder) carry over. Voice, text and browser are added.
 
-The shapes of the standard services and their events live in the kernel (`src/contracts.ts`), types only, like Linux's headers: drivers implement them and the character uses them, and neither imports the other. `voice`, `text` and `turn` are there; `stt`, `tts`, `llm` and `embed` move there before step 5.
+The shapes of the standard services and their events live in the kernel (`src/contracts.ts`), types only, like Linux's headers: drivers implement them and the character uses them, and neither imports the other. All of `voice`, `text`, `turn`, `stt`, `tts`, `llm` and `embed` are there. A provider's errors carry `kind` and `provider`.
 
 | Service | In the old bot | Standard driver |
 |---|---|---|
