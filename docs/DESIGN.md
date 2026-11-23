@@ -148,21 +148,29 @@ The Discord driver only connects: it hears and reads only the owner, joins and l
 
 ---
 
-## 4. Character (in nimbi-desktop)
+## 4. Character: nimbi-brain and the persona
 
-The old bot's main file (about 1500 lines) holds the whole conversation flow. It is split by role into desktop modules:
+Everything that thinks, remembers and feels is one repository, `nimbi-brain`. Its behaviours are tightly bound (mood changes how barge-in stops, proactive speech asks the dialogue to speak, every behaviour reads the reply header), so splitting them into repositories would only multiply agreements and changes across repositories. Inside, each behaviour is still its own module that talks to the others only through the bus and services, so one can be moved out later.
 
-| desktop module | In the old bot |
+| brain module | In the old bot |
 |---|---|
-| dialogue (replies, header, sentence split, staying quiet) | `packages/dialogue`, reply flow in the main file |
-| memory use (when to recall, closeness, diary, own opinions); storage and search are `nimbi-memory` | `packages/memory`, recall in the main file |
-| barge-in | `packages/barge-in`, main file |
-| proactive speech (voice and DM) | main file, dm-initiative |
-| call presence (join when invited, goodbye, greeting, `/join`) | main file, presence, slash |
-| persona | `packages/dialogue/src/persona.ts`, config |
+| dialogue (listen, reply, speak; header; sentence split; staying quiet) | `packages/dialogue`, reply flow in the main file |
+| mood (the mood the character is in, from the reply header) | main file (`nextMood`), header |
+| initiative (speaking first, in voice and by DM) | main file, dm-initiative |
+| barge-in (how she stops when talked over) | `packages/barge-in`, main file |
+| presence (joining when invited, greeting, goodbye) | main file, presence |
+| memory (log, store, search, extraction, organizing, diary, feelings, closeness, own opinions) | `packages/memory`, recall in the main file |
 | eval sets | `eval/` |
 
-Character modules use drivers only by service name (`voice`, `llm`, ...). They never use Discord types.
+- The agreements between brain modules (reply events, the mood service, ...) are internal to `nimbi-brain`, not kernel contracts: they change often and would bump the kernel for modules that have nothing to do with a character.
+- Storage (SQLite and vector search) is a separate module inside the brain, so it can become its own repository (`nimbi-store`) if someone needs another database.
+- The brain uses drivers only by service name (`voice`, `llm`, ...). It never uses Discord types.
+
+### 4.1 The persona holds every instruction
+
+- All LLM instructions live in the persona, as text, not in code: how to reply, when to stay quiet, how to speak first, what to extract into memory, how to organize, how to write the diary, how to review closeness. Code only assembles them and reads the answers.
+- The reply header is read by code, so the persona also lists what the header may contain (moves, moods, waits). Code checks against that list. Adding a mood is a persona change, not a code change.
+- The default persona is `nimbi-persona-default`, with a Japanese and an English version. Another character is a fork of that repository.
 
 ---
 
@@ -233,16 +241,17 @@ including other people's repositories.
 | `nimbi-audio-out` | the playback mixer (48 kHz stereo out) |
 | `nimbi-discord` | Discord voice and text, including Discord's audio format and the Opus send stream |
 | `nimbi-turn` | end-of-turn detection (Smart Turn) |
-| `nimbi-memory` | memory: storing, searching, extracting, forgetting, its commands and eval data; made in step 5 |
+| `nimbi-brain` | the character's behaviour: dialogue, mood, initiative, barge-in, presence, memory (with storage), closeness, diary, and their eval sets (§4) |
+| `nimbi-persona-default` | the default persona: character text and every LLM instruction, in English and Japanese (§4.1) |
+| `nimbi-lang-en`, `nimbi-lang-ja` | language packs: word material only (§8.1) |
 | `nimbi-browser` | the search browser; made in step 9 |
-| `nimbi-desktop` | the distribution: character (conversation flow, closeness, persona), language packs, headless entry, Electron GUI, eval sets. It gathers every module and runs their tests together |
+| `nimbi-desktop` | the distribution, like Ubuntu: which modules, default config, the headless entry and the Electron GUI. No behaviour of its own. It gathers every module and runs their tests together |
 
 - Each repository is one package at its root (`@arklight/nimbi-<name>`), with its own tests, CI and the private-information check.
 - During development, repositories sit side by side and use the kernel from `../nimbi-kernel` (`link:`). Published versions will come from npm with a kernel version range.
 - Modules write config schemas with the `z` the kernel exports, so there is one copy of zod.
 - The CI of a module that uses the kernel checks it out with the repository secret `NIMBI_READ_TOKEN` (a fine-grained token that can only read `nimbi-kernel`). Without it, CI fails and says so. Repository secrets, not an org secret: on the free plan, org secrets may not reach private repositories.
-- Memory is split: `nimbi-memory` stores and finds; the character decides when to recall and how to use it. The memory extraction instructions are language-dependent and come from the language pack.
-- Config is split in two: kernel and modules (which modules, Discord, STT, ...) and character (persona, memory use, proactive speech, ...).
+- Config is split in two: kernel and modules (which modules, Discord, STT, ...) and the brain (persona choice, memory, proactive speech, ...).
 
 ---
 
@@ -271,19 +280,18 @@ including other people's repositories.
 
 ### 8.1 Language packs
 
-Language-specific parts are not only prompts. The old bot hard-codes Japanese in several places. They become one language pack, chosen in the config.
+Since every instruction is in the persona (§4.1), a language pack holds only the language's word material, used by code:
 
 | Contents | Examples in the old bot |
 |---|---|
-| LLM instructions (reply notes, header format, memory extraction, organizing, diary, proactive judgement, closeness review) | strings in `packages/dialogue`, `packages/memory` |
 | words that mark talk about time | `mentionsTime` |
 | backchannels, laughter, goodbyes | `packages/barge-in`, main file |
 | stop words for barge-in | "wait a moment" and similar |
 | sentence splitting | split on 。 and ！ |
 | how dates and times are said | "it is the evening of Monday, 24 November" |
 
-- English is the default pack. The owner's desktop config selects the Japanese pack.
-- Language packs live in nimbi-desktop (character modules use them). The kernel only has language in log messages.
+- Packs are `nimbi-lang-en` and `nimbi-lang-ja`. English is the default; the owner's desktop config selects Japanese.
+- The persona comes in the same languages (a persona is written per language, not translated by code).
 - STT and TTS models are chosen in driver config, not in language packs (good models differ per language).
 
 ### 8.2 Order
@@ -296,7 +304,7 @@ Language-specific parts are not only prompts. The old bot hard-codes Japanese in
 
 - The default persona is the owner's character, translated to English: blunt honesty, dark humour, cheerfully mocking, knows it is an AI. Many users are tired of well-behaved AIs.
 - The Japanese persona was tuned by measurement, so the English one is measured again.
-- The persona is not part of a language pack. It is its own text and users may rewrite it.
+- The persona is not part of a language pack. It is its own repository and users may fork and rewrite it.
 - When porting, remove the owner's name, settings aimed at the owner personally, and names of real streamers (one appears in a code comment).
 - It stops when someone truly dislikes it (as in the old bot). Teasing strength can be lowered in the config.
 
@@ -310,7 +318,7 @@ Reach parity with the old bot step by step. Tests pass at every step.
 2. **Drivers:** stt, tts, llm, embed, audio-in, audio-out (mostly unchanged, renamed), with their tests. (Afterwards split into one repository each, §6.)
 3. **Kernel:** module loading, bus, config, logging, commands.
 4. **Discord driver:** voice and text cut out of the old app. Smart Turn too.
-5. **Character into nimbi-desktop:** dialogue, memory, barge-in, and the main file split by role.
+5. **Character into nimbi-brain:** dialogue, mood, initiative, barge-in, presence, memory, with every instruction moved into `nimbi-persona-default` (Japanese first) and word material into `nimbi-lang-ja`. nimbi-desktop assembles them.
 6. **Run headless and confirm parity** with the Japanese pack: eval sets (memory 58/59 and others) and trial runs in a separate folder without joining voice. Voice tests only after asking the owner.
 7. **English pack and English persona** (§8.2), measured with English eval sets.
 8. **Window and permissions.**

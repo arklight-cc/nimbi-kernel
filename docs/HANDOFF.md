@@ -49,6 +49,8 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - Each of stt, tts, llm and embed has a kernel module (`SttModule`, `TtsModule`, `LlmModule`, `EmbedModule`). As in the old bot, a part that cannot load is logged and left out instead of stopping startup: stt and tts provide nothing, llm reports unconfigured roles, embed loads in the background (embed() waits; a failure is its error).
   - `EmbedModule` wants `tts` so the first GPU/CPU measurement includes the delay to speech synthesis, as before. It measures with the English sample texts; a Japanese setup's own texts come with the language pack.
 
+- 2026-11-24 (decided with the owner): the character is `nimbi-brain` (dialogue, mood, initiative, barge-in, presence, memory with storage, closeness, diary), not desktop modules and not one repository per behaviour (they are tightly bound). Agreements between brain modules stay inside the brain, not in the kernel. Every LLM instruction moves from code into the persona, which also lists the allowed header values (moods, moves). Language packs keep only word material. Desktop holds no behaviour.
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -64,7 +66,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into nimbi-desktop, with `nimbi-memory`. The real Discord run happens with the owner, at the latest in step 6.
+Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; nimbi-desktop only assembles. The real Discord run happens with the owner, at the latest in step 6.
 
 ## Open
 
