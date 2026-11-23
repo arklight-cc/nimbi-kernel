@@ -90,7 +90,8 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - The embedding model's name now carries its weights (`bge-m3@q8`), as the old bot's vectors did (kernel contract note, nimbi-embed).
   - Compared with the old code (search words, periods, ranking, verdicts, every block, a whole organizing run one at a time and in batches): 365 checks, 0 differences.
   - Left out (only the old measuring tools used them): the other recall styles (byActor, newerWins, todayNote, no "none" rule), capped merging, re-merging lost details, and organizing only what left the window (`release`). Port them with the measuring tools if needed.
-  - Not yet: the diary, closeness, her own opinions, topic candidates.
+- 2026-11-24: **memory, part 4: the diary, closeness, her opinions, topic candidates.** Diary and closeness run after each call (`[memory] closeness`, was `relation`); stages and texts are the persona's (`[memory.diary]`, `[memory.closeness]`, `[memory.self]`, `[memory.topics]`). The text follow-up now uses the real closeness stage. Topics come through initiative (speaking first, greetings half the time, thin answers). Compared with the old code: 486 checks, 0 differences; all earlier comparisons still 0.
+  - Done as decided: the partner line left `prompt.md` and is the second line of the closeness block (the dialogue comparison takes it out of the old side).
 
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
@@ -120,7 +121,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - When closeness (the relationship part of memory) is ported: take "話し相手は「…」" (the partner line) out of the persona prompt and say who is talking in the relationship block instead, with their closeness. Until then the partner line stays (only the owner is heard and read, so it is still true). Decided with the owner 2026-11-24.
 
-- Step 5 goes on with memory (the diary, closeness, her own opinions, topic candidates), then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
+- Step 5 goes on with speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
 
 Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; nimbi-desktop only assembles. The real Discord run happens with the owner, at the latest in step 6.
 
