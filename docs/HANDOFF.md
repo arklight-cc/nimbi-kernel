@@ -56,7 +56,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - 2026-11-24: **the dialogue is in the brain**, with the Japanese persona (`nimbi-persona-default/ja`) and language pack (`nimbi-lang-ja`) as data repositories (private, no CI yet; the pre-commit check is on).
   - The persona texts were generated from the old bot's code, not retyped. A comparison script fed the old and new code the same inputs (prompt in all 32 setting combinations, traits, header words, sentence splitting at several chunk sizes, speakable, sentence limits, time words, dates, repeated phrases, and whole conversations with notes, other speakers, memory, cut-offs, silence, speaking first and warm-up): 359 checks, 0 differences.
   - Persona `.md` texts are read with CRLF turned into LF, so a Windows checkout gives the same text.
-  - Changed on purpose (asked by the owner, 2026-11-24): the persona no longer says she talks "on Discord", and teases the person who runs her as a careless owner ("this PC's owner") instead of a sloppy developer. The comparison script undoes exactly these two lines before comparing and still finds 0 differences.
+  - Changed on purpose (asked by the owner, 2026-11-24): the persona no longer says she talks "on Discord", and the trait line about the person running her (liking them but teasing them as a sloppy developer) is removed: how she treats someone comes from closeness (the relationship stages ported with memory), not from a fixed line. The comparison script undoes exactly these two changes before comparing and still finds 0 differences.
 
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
