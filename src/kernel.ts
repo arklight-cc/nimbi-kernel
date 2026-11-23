@@ -161,6 +161,7 @@ export class Kernel {
       this.log.info(`${m.id} started`);
       this.bus.emit('module.started', { id: m.id });
     }
+    this.bus.emit('kernel.started', {});
   }
 
   /** Stops started modules in reverse order. A module that fails to stop is logged and skipped. */

@@ -1,14 +1,19 @@
 /**
  * The event bus. Modules talk through it instead of importing each other.
- * Events are typed: a module that emits new events adds them to NimbiEvents by declaration merging:
+ * Events are typed. The standard ones are declared here (src/contracts.ts); a module that emits
+ * other events adds them to NimbiEvents by declaration merging:
  *
  *   declare module '@arklight/nimbi-kernel' {
  *     interface NimbiEvents { 'stt.heard': { text: string } }
  *   }
  */
-export interface NimbiEvents {
+import type { TextEvents, VoiceEvents } from './contracts.ts';
+
+export interface NimbiEvents extends VoiceEvents, TextEvents {
   'module.started': { id: string };
   'module.stopped': { id: string };
+  /** Every module has started (modules that act on the whole set, like Discord slash commands, wait for this). */
+  'kernel.started': Record<string, never>;
 }
 
 export type EventName = keyof NimbiEvents & string;

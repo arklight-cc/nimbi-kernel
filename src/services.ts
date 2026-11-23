@@ -1,12 +1,19 @@
 /**
  * The service registry: one module provides "llm", another uses it, neither imports the other.
- * Service types are added to NimbiServices by declaration merging, like events:
+ * The standard services are declared here. Other service types are added by declaration merging:
  *
  *   declare module '@arklight/nimbi-kernel' {
  *     interface NimbiServices { llm: LlmRegistry }
  *   }
  */
-export interface NimbiServices {}
+import type { TextService, TurnService, VoiceService } from './contracts.ts';
+
+/** The standard services (src/contracts.ts). Modules add others the same way. */
+export interface NimbiServices {
+  voice: VoiceService;
+  text: TextService;
+  turn: TurnService;
+}
 
 export type ServiceName = keyof NimbiServices & string;
 

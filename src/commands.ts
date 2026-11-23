@@ -269,8 +269,16 @@ function manPage(spec: CommandSpec): string[] {
 /** The registry as a module sees it: what it registers is recorded under its id. */
 export interface ModuleCommands {
   register(spec: CommandSpec): void;
+  /** Every command (for front ends such as Discord slash commands). */
+  list(): CommandSpec[];
+  /** Runs a command line as a session (for front ends: the terminal, Discord slash commands, the window). */
+  exec(line: string, session: Session, io: ExecIo): Promise<number>;
 }
 
 export function scopedCommands(reg: CommandRegistry, owner: string): ModuleCommands {
-  return { register: (spec) => reg.register(spec, owner) };
+  return {
+    register: (spec) => reg.register(spec, owner),
+    list: () => reg.list(),
+    exec: (line, session, io) => reg.exec(line, session, io),
+  };
 }

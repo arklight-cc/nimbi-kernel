@@ -2,7 +2,7 @@
 
 ## What this is
 
-nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers the whole project. `nimbi-kernel` holds the kernel; each module is its own repository (`nimbi-stt`, `nimbi-tts`, `nimbi-llm`, `nimbi-embed`, `nimbi-audio-in`, `nimbi-audio-out`, `nimbi-discord`, §6), side by side in one folder. The distribution with the character and GUI is `nimbi-desktop`. All repositories are in `arklight-cc` and private for now.
+nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers the whole project. `nimbi-kernel` holds the kernel; each module is its own repository (`nimbi-stt`, `nimbi-tts`, `nimbi-llm`, `nimbi-embed`, `nimbi-audio-in`, `nimbi-audio-out`, `nimbi-discord`, `nimbi-turn`, §6), side by side in one folder. The distribution with the character and GUI is `nimbi-desktop`. All repositories are in `arklight-cc` and private for now.
 
 ## Project rules
 
@@ -34,11 +34,17 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - Not yet: the window and permissions per connection (step 8), `restart`/`shutdown` (need the distribution's supervisor).
 - 2026-11-24: **split into one repository per module** (§6), so a module can be forked alone. Sources copied from nimbi-kernel 3b8c559 without their history.
   - The kernel is a single package at the root of `nimbi-kernel` (version 0.1.0). It exports `z` (zod); modules use it so there is one copy.
-  - Modules use the kernel through `link:../nimbi-kernel`. Module CI checks out the kernel with the repository secret `NIMBI_READ_TOKEN` (read-only, `nimbi-kernel` only), set by the owner on stt, tts, llm and embed. CI passes on all eight repositories. A new module that uses the kernel needs the same secret.
+  - Modules use the kernel through `link:../nimbi-kernel`. Module CI checks out the kernel with the repository secret `NIMBI_READ_TOKEN` (read-only, `nimbi-kernel` only), set by the owner on each module repository that uses the kernel. A new module that uses the kernel needs the same secret.
   - `audio-in`: the segmenter now takes 16 kHz mono (`push(mono, now)`); the Discord conversion moved to `nimbi-discord`.
   - `audio-out`: only the mixer; the Opus send stream moved to `nimbi-discord` and takes any `FrameSource`.
   - `embed`: no longer depends on tts. `pnpm embed:setup` measures search time only; measuring the delay to speech synthesis too (pass `tts` to `chooseDevice`) moves to nimbi-desktop.
   - Each repository has its own private-information check, local `.private-words` and gitignored `data/` (stt and embed link the old bot's downloaded models into `data/models`).
+
+- 2026-11-24: **porting step 4 (Discord and Smart Turn) is written; Discord is not yet tried against Discord itself.**
+  - Kernel 0.2.0: the standard service shapes in `src/contracts.ts` (`voice`, `text`, `turn`, and the `FrameSource` that voice plays), their events (`voice.audio`, `voice.joined`, `voice.left`, `voice.moved`, `voice.owner`, `text.message`, `text.typing`), the `kernel.started` event, and `list`/`exec` for modules that front commands.
+  - `nimbi-turn`: Smart Turn v3.2 in a child process as the `turn` service. Without the model it provides nothing and logs where to get it. The real model runs in the tests here.
+  - `nimbi-discord`: `voice` and `text` services. Login (falls back without the Message Content intent), join and rejoin with backoff, the owner's voice as 16 kHz mono events (the receive stream is reopened when a bad packet closes it), one Opus stream played all the time from the given `FrameSource`, owner-only messages and typing, DMs and channels, reactions to recent messages, moved/removed detection, slash commands made from the kernel's commands. The libraries load (opusscript, @noble/ciphers, DAVE via @snazzah/davey); only the parts without a network are tested.
+  - A real run needs the bot token, so it waits for the owner (the old bot uses the same bot; running both at once would double-receive).
 
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
@@ -47,12 +53,15 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - `stt` `language` defaults to empty (the model decides) instead of "ja", and SenseVoice takes the configured language (`auto` when empty) instead of hard-coded Japanese. The Japanese setup must set `language = "ja"` on its SenseVoice provider.
 - Memory embedding settings moved from `[memory.embed]` to `[embed]`. `loadEmbedder` takes the measuring texts (pass Japanese ones for a Japanese setup; synthesis time depends on the language). The Qwen3 embedding instruction is English now (bge-m3, the chosen model, has no prefix, so stored vectors are unaffected).
 - Renamed: `tidyJa` -> `tidyCjk`, `normalizeJa` -> `normalizeForScore`.
+- Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
+- Discord: `stay`, `voiceChannelId`, `channelWindowMinutes` and `leaveAfterMs` are the character's settings now (which call to join, when to answer in a channel). `discord.voice = false` replaces `--no-join`.
+- Discord: a channel message that was only the bot's mention arrives as empty text with `mentioned: true` (the old app turned it into a Japanese note; the character does that now).
 - `embed:setup` no longer measures the delay to speech synthesis (moves to nimbi-desktop).
 - Not ported (they belong with the language pack or the character): `tts:check` (Japanese sample sentences), `stt:bench` (Japanese stop words and recordings), `embed:bench` and its recall scoring (memory eval data).
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9. Next is step 4: the Discord module (`voice`, `text`) in `nimbi-discord`, and Smart Turn (`turn`) in a new `nimbi-turn`.
+Porting order is `docs/DESIGN.md` §9. Next: move the `stt`, `tts`, `llm` and `embed` service shapes into the kernel's contracts, then step 5 (the character into nimbi-desktop, with `nimbi-memory`). The real Discord run happens with the owner, at the latest in step 6.
 
 ## Open
 

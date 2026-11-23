@@ -127,19 +127,23 @@ interface ModuleContext {
 
 The old bot's provider interfaces (SttProvider, TtsProvider, LlmProvider, Embedder) carry over. Voice, text and browser are added.
 
+The shapes of the standard services and their events live in the kernel (`src/contracts.ts`), types only, like Linux's headers: drivers implement them and the character uses them, and neither imports the other. `voice`, `text` and `turn` are there; `stt`, `tts`, `llm` and `embed` move there before step 5.
+
 | Service | In the old bot | Standard driver |
 |---|---|---|
-| `voice` (receive and send audio, join and leave) | app code: connect, listen, talk, pcm | Discord |
-| `text` (DMs, channels, typing) | app main file | Discord |
+| `voice` (the owner's audio in, audio out, join and leave) | app code: connect, listen, talk, pcm | Discord (`nimbi-discord`) |
+| `text` (DMs, channels, typing, reactions) | app main file | Discord (`nimbi-discord`) |
 | `stt` | `packages/stt` | sherpa-onnx (SenseVoice, Parakeet), OpenAI-compatible |
 | `tts` | `packages/tts` | AivisSpeech, VOICEVOX |
 | `llm` | `packages/llm` | OpenAI-compatible (OpenRouter, LM Studio, Ollama) |
 | `embed` | `packages/embed` | transformers.js (bge-m3) |
-| `turn` (end-of-turn detection) | app: turn, turn-worker | Smart Turn v3.2 |
+| `turn` (end-of-turn detection) | app: turn, turn-worker | Smart Turn v3.2 (`nimbi-turn`) |
 | `vad`, `mix` | `packages/audio-in`, `packages/audio-out` | as is |
 | `browser` (search, read pages) | none (new) | Playwright + Chromium (§7) |
 
 Discord is just one `voice` and `text` driver. Other places (another chat app, a local microphone) plug in as drivers of the same shape.
+
+The Discord driver only connects: it hears and reads only the owner, joins and leaves when asked, and turns every kernel command into a slash command (one text option `args`; the owner's permissions come from `discord.ownerPermissions`, without `admin` by default). When to join, greet or leave, and when to answer in a channel, are the character's choices.
 
 ---
 
@@ -227,7 +231,7 @@ including other people's repositories.
 | `nimbi-audio-in` | utterance boundaries (16 kHz mono in) |
 | `nimbi-audio-out` | the playback mixer (48 kHz stereo out) |
 | `nimbi-discord` | Discord voice and text, including Discord's audio format and the Opus send stream |
-| `nimbi-turn` | end-of-turn detection (Smart Turn); made in step 4 |
+| `nimbi-turn` | end-of-turn detection (Smart Turn) |
 | `nimbi-memory` | memory: storing, searching, extracting, forgetting, its commands and eval data; made in step 5 |
 | `nimbi-browser` | the search browser; made in step 9 |
 | `nimbi-desktop` | the distribution: character (conversation flow, closeness, persona), language packs, headless entry, Electron GUI, eval sets. It gathers every module and runs their tests together |

@@ -172,6 +172,34 @@ describe('Kernel', () => {
     expect(journal).toEqual(['start a', 'start b', 'stop a']);
   });
 
+  it('says when every module has started, and lets a front end run commands', async () => {
+    const k = new Kernel({ config: {}, dataRoot: dataRoot() });
+    const events: string[] = [];
+    k.bus.on('module.started', ({ id }) => { events.push(id); });
+    k.bus.on('kernel.started', () => { events.push('all'); });
+    let ran = '';
+    k.add(
+      fake('front', {
+        onStart: (ctx) => {
+          ctx.bus.on('kernel.started', async () => {
+            const names = ctx.commands.list().map((c) => c.name);
+            const out: string[] = [];
+            await ctx.commands.exec('hello there', admin, { out: (l) => out.push(l), err: () => {} });
+            ran = `${names.includes('hello')} ${out.join()}`;
+          });
+        },
+      }),
+      fake('back', {
+        onStart: (ctx) => ctx.commands.register({ name: 'hello', summary: 'x', permission: 'talk', run: ({ args, out }) => out(args.join(' ')) }),
+      }),
+    );
+    await k.start();
+    await new Promise((r) => setImmediate(r));
+    expect(events).toEqual(['front', 'back', 'all']);
+    expect(ran).toBe('true there');
+    await k.stop();
+  });
+
   it('rejects a bad core name in the config', () => {
     expect(() => new Kernel({ config: { kernel: { name: 'my pc' } }, dataRoot: dataRoot() })).toThrow('kernel.name');
   });
