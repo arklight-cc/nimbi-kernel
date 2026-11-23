@@ -26,6 +26,13 @@ nimbi-kernel: the kernel and drivers of nimbi, a base for AI characters (design:
   - `embed`: embeddings in a child process, GPU/CPU choice by measurement, `pnpm embed:setup`.
   - Real models (SenseVoice, Parakeet, bge-m3) load and run here, checked with the old bot's downloaded models linked into the gitignored `data/models`.
 
+- 2026-11-24: **porting step 3 (the kernel) is done.** `packages/kernel`:
+  - `Kernel`: orders modules by `provides`/`needs`, gives each its config section (`configSection`), a data folder, a scoped bus, services and commands; stops in reverse order and removes what each module registered. A failed start stops the started ones.
+  - `EventBus` (listener errors go to the log, never to the emitter), `ServiceRegistry`, `LogHub` (recent records, subscribers).
+  - Commands: shell-like words and quotes, long/short options, negative numbers stay arguments, exit codes 0/1/2/126/127, permission check per command, `help`, `man`, `--help`, `status`, `logs [-n] [-f]`, and the prompt (`nimbi@<core>:~$`, `#` with admin).
+  - `[kernel]` config: `name` (core name in the prompt, default `nimbi`) and `modules`.
+  - Not yet: the window and permissions per connection (step 8), `restart`/`shutdown` (need the distribution's supervisor).
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -37,7 +44,7 @@ nimbi-kernel: the kernel and drivers of nimbi, a base for AI characters (design:
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9. Next is step 3: the kernel itself (module loading, event bus, service registry, logging, commands).
+Porting order is `docs/DESIGN.md` §9. Next is step 4: the Discord driver (`voice`, `text`) and Smart Turn (`turn`), as kernel modules.
 
 ## Open
 
@@ -45,3 +52,4 @@ Porting order is `docs/DESIGN.md` §9. Next is step 3: the kernel itself (module
 - npm org `@arklight` is free as of 2026-11-24 and not yet reserved.
 - The GitHub org domain verification for arklight.cc is not done yet.
 - No English speech recognition models yet (step 7).
+- English speech synthesis (step 7): AivisSpeech and VOICEVOX read Japanese only. Candidates: Kokoro through sherpa-onnx (already a dependency, local), Piper, or an OpenAI-compatible speech API. Choose by measuring speed and listening; ask the owner before downloading models.

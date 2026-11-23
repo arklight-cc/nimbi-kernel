@@ -91,13 +91,14 @@ The kernel does four things:
 3. **The window** for the outside world (§5).
 4. **Permissions** per connection (§5.2).
 
-Config loading, logging and the clock also live in the kernel, since every module uses them.
+Config loading and logging also live in the kernel, since every module uses them.
 
 ### 3.1 Module shape
 
 ```ts
 interface NimbiModule {
   readonly id: string;              // e.g. "driver.stt.sherpa", "character.default"
+  readonly configSection?: string;  // the config section it reads, e.g. "stt" (defaults to the id)
   readonly provides: string[];      // e.g. ["stt"]: services other modules may use
   readonly needs: string[];         // e.g. ["llm", "tts"]: reported at startup when missing
   start(ctx: ModuleContext): Promise<void>;
@@ -106,14 +107,19 @@ interface NimbiModule {
 
 interface ModuleContext {
   config: unknown;                  // this module's config (the module validates it)
-  bus: EventBus;                    // emit and listen to events
-  services: ServiceRegistry;        // use other modules' services ("llm", ...)
-  commands: CommandRegistry;        // register shell commands (§5.4)
+  bus: ScopedBus;                   // emit and listen to events
+  services: ModuleServices;         // provide services and use other modules' ("llm", ...)
+  commands: ModuleCommands;         // register shell commands (§5.4)
   log: Logger;
   dataDir: string;                  // where this module may keep files
 }
 ```
 
+- Listeners, services and commands a module adds are removed when it stops, so a module only cleans up its own resources.
+- The kernel orders modules so every provider starts before the modules that need it; a cycle is an error. A need nobody provides is logged, and the module still starts.
+- If a module fails to start, the modules already started are stopped in reverse order and startup fails.
+- Events and service types are declared by the module that owns them, by declaration merging into `NimbiEvents` and `NimbiServices`.
+- `[kernel] modules` lists module names; a distribution passes a catalog that makes a module from each name.
 - Standard modules live in this repository and load by default.
 - Third-party modules load from npm package names in the config (later).
 

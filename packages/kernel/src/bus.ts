@@ -1,0 +1,72 @@
+/**
+ * The event bus. Modules talk through it instead of importing each other.
+ * Events are typed: a module that emits new events adds them to NimbiEvents by declaration merging:
+ *
+ *   declare module '@arklight/nimbi-kernel' {
+ *     interface NimbiEvents { 'stt.heard': { text: string } }
+ *   }
+ */
+export interface NimbiEvents {
+  'module.started': { id: string };
+  'module.stopped': { id: string };
+}
+
+export type EventName = keyof NimbiEvents & string;
+export type Listener<K extends EventName> = (payload: NimbiEvents[K]) => void | Promise<void>;
+
+export class EventBus {
+  private readonly map = new Map<string, Set<(p: unknown) => void | Promise<void>>>();
+
+  /** @param onError gets errors thrown (or rejected) by listeners; the emitter never sees them. */
+  constructor(private readonly onError: (event: string, err: unknown) => void = () => {}) {}
+
+  /** Returns a function that removes the listener. */
+  on<K extends EventName>(event: K, fn: Listener<K>): () => void {
+    let set = this.map.get(event);
+    if (!set) this.map.set(event, (set = new Set()));
+    const f = fn as (p: unknown) => void | Promise<void>;
+    set.add(f);
+    return () => {
+      set.delete(f);
+    };
+  }
+
+  /** Calls the listeners now, in the order they were added. Does not wait for async listeners. */
+  emit<K extends EventName>(event: K, payload: NimbiEvents[K]): void {
+    const set = this.map.get(event);
+    if (!set) return;
+    for (const fn of [...set]) {
+      try {
+        const r = fn(payload);
+        if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch((err) => this.onError(event, err));
+      } catch (err) {
+        this.onError(event, err);
+      }
+    }
+  }
+
+  listenerCount(event: EventName): number {
+    return this.map.get(event)?.size ?? 0;
+  }
+}
+
+/** A view of the bus that remembers its listeners so they can all be removed when a module stops. */
+export class ScopedBus {
+  private readonly offs: (() => void)[] = [];
+  constructor(private readonly bus: EventBus) {}
+
+  on<K extends EventName>(event: K, fn: Listener<K>): () => void {
+    const off = this.bus.on(event, fn);
+    this.offs.push(off);
+    return off;
+  }
+
+  emit<K extends EventName>(event: K, payload: NimbiEvents[K]): void {
+    this.bus.emit(event, payload);
+  }
+
+  /** Removes every listener added through this view. */
+  dispose(): void {
+    for (const off of this.offs.splice(0)) off();
+  }
+}

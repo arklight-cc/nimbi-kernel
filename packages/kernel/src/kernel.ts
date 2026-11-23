@@ -1,0 +1,233 @@
+/**
+ * The kernel: starts modules in an order where every service a module needs is up before it, wires
+ * them through the bus, the services and the commands, and stops them in reverse order.
+ */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { EventBus, ScopedBus } from './bus.ts';
+import { CommandRegistry, scopedCommands, type ModuleCommands } from './commands.ts';
+import { parseSection, type Plain } from './config.ts';
+import { formatLog, LogHub, type Logger } from './log.ts';
+import { scopedServices, ServiceRegistry, type ModuleServices } from './services.ts';
+
+export interface NimbiModule {
+  /** e.g. "driver.stt", "character.default". */
+  readonly id: string;
+  /** The config section this module reads (e.g. "stt"). Defaults to the id. */
+  readonly configSection?: string;
+  /** Services it provides, e.g. ["stt"]. */
+  readonly provides: readonly string[];
+  /** Services it uses. Missing ones are reported at startup; the module still starts. */
+  readonly needs: readonly string[];
+  start(ctx: ModuleContext): Promise<void>;
+  stop(): Promise<void>;
+}
+
+export interface ModuleContext {
+  /** This module's config section, unvalidated (the module validates it with parseSection). */
+  config: unknown;
+  bus: ScopedBus;
+  services: ModuleServices;
+  commands: ModuleCommands;
+  log: Logger;
+  /** A folder only this module writes to. It exists when start is called. */
+  dataDir: string;
+}
+
+export const kernelConfigSchema = z.object({
+  /** Shown in the prompt (`nimbi@<name>:~$`). Not the PC name, so it can be shown on stream. */
+  name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/, 'letters, digits and -, up to 32').default('nimbi'),
+  /** Module names to load, in any order (the kernel orders them). */
+  modules: z.array(z.string()).default([]),
+});
+export type KernelConfig = z.output<typeof kernelConfigSchema>;
+
+/** Makes a module from its name in [kernel].modules. Distributions pass the ones they ship. */
+export type ModuleCatalog = Record<string, () => NimbiModule>;
+
+export function modulesFromCatalog(names: readonly string[], catalog: ModuleCatalog): NimbiModule[] {
+  const unknown = names.filter((n) => !Object.hasOwn(catalog, n));
+  if (unknown.length) {
+    throw new Error(`unknown module(s): ${unknown.join(', ')} (known: ${Object.keys(catalog).sort().join(', ') || 'none'})`);
+  }
+  return names.map((n) => catalog[n]!());
+}
+
+/**
+ * Orders modules so providers start before the modules that need them; otherwise keeps the given order.
+ * Throws on a cycle. Needs nobody provides are returned, not thrown (the module may cope without).
+ */
+export function orderModules(mods: readonly NimbiModule[]): { order: NimbiModule[]; missing: { id: string; service: string }[] } {
+  const ids = new Set<string>();
+  const provider = new Map<string, NimbiModule>();
+  for (const m of mods) {
+    if (ids.has(m.id)) throw new Error(`module "${m.id}" is listed twice`);
+    ids.add(m.id);
+    for (const s of m.provides) {
+      const had = provider.get(s);
+      if (had) throw new Error(`service "${s}" is provided by both ${had.id} and ${m.id}`);
+      provider.set(s, m);
+    }
+  }
+  const missing: { id: string; service: string }[] = [];
+  const order: NimbiModule[] = [];
+  const state = new Map<NimbiModule, 'visiting' | 'done'>();
+  const visit = (m: NimbiModule, path: string[]) => {
+    const s = state.get(m);
+    if (s === 'done') return;
+    if (s === 'visiting') throw new Error(`modules need each other in a circle: ${[...path, m.id].join(' -> ')}`);
+    state.set(m, 'visiting');
+    for (const need of m.needs) {
+      const p = provider.get(need);
+      if (!p) missing.push({ id: m.id, service: need });
+      else if (p !== m) visit(p, [...path, m.id]);
+    }
+    state.set(m, 'done');
+    order.push(m);
+  };
+  for (const m of mods) visit(m, []);
+  return { order, missing };
+}
+
+export type ModuleState = 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
+
+export interface KernelOptions {
+  /** The whole merged config (loadConfigFiles). */
+  config: Plain;
+  /** Each module gets <dataRoot>/<module id>. */
+  dataRoot: string;
+  logs?: LogHub;
+}
+
+export class Kernel {
+  readonly config: KernelConfig;
+  readonly logs: LogHub;
+  readonly bus: EventBus;
+  readonly services = new ServiceRegistry();
+  readonly commands = new CommandRegistry();
+  private readonly log: Logger;
+  private readonly mods: NimbiModule[] = [];
+  private readonly states = new Map<string, ModuleState>();
+  private readonly buses = new Map<string, ScopedBus>();
+  private started: NimbiModule[] = [];
+
+  constructor(private readonly opts: KernelOptions) {
+    this.config = parseSection(kernelConfigSchema, opts.config.kernel, 'kernel');
+    this.logs = opts.logs ?? new LogHub();
+    this.log = this.logs.logger('kernel');
+    this.bus = new EventBus((event, err) => this.log.error(`a listener of ${event} failed`, err));
+    this.registerCommands();
+  }
+
+  /** Adds modules before start. */
+  add(...mods: NimbiModule[]): this {
+    if (this.started.length) throw new Error('add modules before start');
+    for (const m of mods) {
+      this.mods.push(m);
+      this.states.set(m.id, 'stopped');
+    }
+    return this;
+  }
+
+  /** Starts every module. If one fails, the ones already started are stopped and the error is thrown. */
+  async start(): Promise<void> {
+    const { order, missing } = orderModules(this.mods);
+    for (const { id, service } of missing) this.log.warn(`${id} needs the service "${service}", which no module provides`);
+    for (const m of order) {
+      this.states.set(m.id, 'starting');
+      const dataDir = join(this.opts.dataRoot, m.id);
+      const bus = new ScopedBus(this.bus);
+      this.buses.set(m.id, bus);
+      try {
+        mkdirSync(dataDir, { recursive: true });
+        await m.start({
+          config: this.opts.config[m.configSection ?? m.id],
+          bus,
+          services: scopedServices(this.services, m.id),
+          commands: scopedCommands(this.commands, m.id),
+          log: this.logs.logger(m.id),
+          dataDir,
+        });
+      } catch (err) {
+        this.states.set(m.id, 'failed');
+        this.cleanUp(m.id);
+        this.log.error(`${m.id} failed to start`, err);
+        await this.stop();
+        throw new Error(`${m.id} failed to start: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+      }
+      this.started.push(m);
+      this.states.set(m.id, 'running');
+      this.log.info(`${m.id} started`);
+      this.bus.emit('module.started', { id: m.id });
+    }
+  }
+
+  /** Stops started modules in reverse order. A module that fails to stop is logged and skipped. */
+  async stop(): Promise<void> {
+    for (const m of this.started.splice(0).reverse()) {
+      this.states.set(m.id, 'stopping');
+      try {
+        await m.stop();
+        this.states.set(m.id, 'stopped');
+      } catch (err) {
+        this.states.set(m.id, 'failed');
+        this.log.error(`${m.id} failed to stop`, err);
+      }
+      this.cleanUp(m.id);
+      this.bus.emit('module.stopped', { id: m.id });
+    }
+  }
+
+  status(): { id: string; state: ModuleState }[] {
+    return this.mods.map((m) => ({ id: m.id, state: this.states.get(m.id)! }));
+  }
+
+  private cleanUp(id: string) {
+    this.buses.get(id)?.dispose();
+    this.buses.delete(id);
+    this.services.removeOwner(id);
+    this.commands.removeOwner(id);
+  }
+
+  private registerCommands() {
+    this.commands.register(
+      {
+        name: 'status',
+        summary: 'show the modules and the services they provide',
+        permission: 'observe',
+        run: ({ out }) => {
+          out(`core: ${this.config.name}`);
+          const owners = this.services.list();
+          for (const s of this.status()) {
+            const prov = owners.filter((o) => o.owner === s.id).map((o) => o.name);
+            out(`  ${s.state.padEnd(8)} ${s.id}${prov.length ? `  (${prov.join(', ')})` : ''}`);
+          }
+        },
+      },
+      'kernel',
+    );
+    this.commands.register(
+      {
+        name: 'logs',
+        usage: 'logs [-n <lines>] [-f]',
+        summary: 'show recent log lines',
+        permission: 'observe',
+        options: [
+          { name: 'lines', short: 'n', value: true, summary: 'how many lines (default 20)' },
+          { name: 'follow', short: 'f', summary: 'keep printing new lines until stopped' },
+        ],
+        run: async ({ opts, out, signal }) => {
+          const n = opts.lines === undefined ? 20 : Number(opts.lines);
+          if (!Number.isInteger(n) || n < 0) throw new Error(`-n wants a whole number, got "${String(opts.lines)}"`);
+          if (n > 0) for (const r of this.logs.recent(n)) out(formatLog(r));
+          if (!opts.follow || signal.aborted) return;
+          const off = this.logs.subscribe((r) => out(formatLog(r)));
+          await new Promise<void>((done) => signal.addEventListener('abort', () => done(), { once: true }));
+          off();
+        },
+      },
+      'kernel',
+    );
+  }
+}
