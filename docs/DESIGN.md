@@ -1,0 +1,307 @@
+# nimbi design
+
+- Version: 0.1 (2026-11-24, agreed with the project owner)
+- Pronunciation: nimbi (NIM-bye)
+- Origin: a working private Discord voice character (called "the old bot" below). It stays in daily use until nimbi reaches parity. New features go only to nimbi.
+
+---
+
+## 1. What nimbi is
+
+A base for AI characters to live in. Split like an operating system:
+
+| Repository | OS analogy | Contents |
+|---|---|---|
+| **nimbi-kernel** | kernel + drivers | the API window, permissions, module loading and wiring, and drivers that talk to the outside world (Discord, speech recognition, speech synthesis, LLM, embeddings, search browser) |
+| **nimbi-desktop** | distribution (like Ubuntu) | the character (dialogue, memory, persona, proactive speech, closeness), default settings, the Electron GUI, and a headless entry point |
+
+- The kernel alone does not talk. It runs together with a distribution.
+- Others can build their own characters and GUIs on the kernel without nimbi-desktop.
+- Brand: arklight. Package names: `@arklight/nimbi-…`.
+
+### 1.1 Rules carried over from the old bot
+
+- TypeScript on Node.js with pnpm. No Python. Windows first, Linux supported.
+- Never block the 20 ms audio send loop. Heavy work runs in worker threads or child processes.
+- Personality lives in the persona text, not in code (no dice-rolled content injection per turn).
+- Secrets (Discord token, API keys) live in `.env` and never enter the repository.
+
+### 1.2 Never expose the owner's information or secrets
+
+- From the first commit, `.gitignore` excludes `.env`, `config/local.toml` and `data/`.
+- A pre-commit check (`scripts/check-private.mjs`, enabled by `pnpm install`) blocks a commit when the staged changes contain a value from `.env` or a word from `.private-words`. `.private-words` is gitignored, because listing the words in the repository would leak them.
+- The old bot's git history is not imported. The repository starts from a checked first commit.
+- When porting, remove the owner's names, conversation contents and machine-specific details from tests, docs, eval data and the persona.
+- Before making a repository public, scan every file and the whole history again.
+
+### 1.3 Language
+
+- **English is the default** for code names, comments, docs (including `docs/HANDOFF.md` and `CLAUDE.md`) and prompts.
+- Japanese is one language pack (§8).
+- Repository docs hold project rules only. Personal work preferences of contributors do not go here.
+
+---
+
+## 2. Processes
+
+```mermaid
+flowchart LR
+  subgraph core["core (one Node.js process)"]
+    K[kernel<br/>modules, bus, permissions]
+    D[drivers<br/>Discord, STT, TTS, LLM]
+    C[character<br/>dialogue, memory, persona]
+    API[window<br/>WebSocket]
+  end
+  T[[Smart Turn<br/>child process]]
+  E[[embeddings<br/>child process]]
+  B[[search browser<br/>Chromium, own profile]]
+  G[desktop GUI<br/>Electron]
+  O[other GUIs and tools]
+
+  D --- K --- C
+  K --- API
+  D --- T
+  C --- E
+  D --- B
+  API <-- same PC / other PC --> G
+  API <--> O
+```
+
+- **The core is one Node.js process.** Kernel, drivers and character are modules loaded into it. Voice conversation needs low latency, so no process boundary between modules (not a microkernel).
+- Only parts with a reason run as separate processes: Smart Turn (its DLLs clash with speech recognition), embeddings (heavy), the search browser.
+- **The GUI (Electron) is a separate process** that connects through the window. Closing or crashing the GUI does not end a call.
+- The core never runs inside Electron. Native modules (speech recognition, SQLite) are built for Node, and rebuilding them for Electron is fragile.
+
+### 2.1 How nimbi-desktop starts
+
+| Entry | Use | Behaviour |
+|---|---|---|
+| GUI | normal PC | Electron starts and launches the core (plain Node) as a child process, then connects |
+| GUI, remote | GUI on another PC | No local core. Connects to a given address with a token |
+| headless | server | No Electron. Starts the core with Node only |
+
+---
+
+## 3. Kernel
+
+The kernel does four things:
+
+1. **Load modules** listed in the config (drivers and character), start them in order, stop them.
+2. **Wire them** through a typed event bus and a service registry. Modules never import each other directly.
+3. **The window** for the outside world (§5).
+4. **Permissions** per connection (§5.2).
+
+Config loading, logging and the clock also live in the kernel, since every module uses them.
+
+### 3.1 Module shape
+
+```ts
+interface NimbiModule {
+  readonly id: string;              // e.g. "driver.stt.sherpa", "character.default"
+  readonly provides: string[];      // e.g. ["stt"]: services other modules may use
+  readonly needs: string[];         // e.g. ["llm", "tts"]: reported at startup when missing
+  start(ctx: ModuleContext): Promise<void>;
+  stop(): Promise<void>;
+}
+
+interface ModuleContext {
+  config: unknown;                  // this module's config (the module validates it)
+  bus: EventBus;                    // emit and listen to events
+  services: ServiceRegistry;        // use other modules' services ("llm", ...)
+  commands: CommandRegistry;        // register shell commands (§5.4)
+  log: Logger;
+  dataDir: string;                  // where this module may keep files
+}
+```
+
+- Standard modules live in this repository and load by default.
+- Third-party modules load from npm package names in the config (later).
+
+### 3.2 Drivers
+
+The old bot's provider interfaces (SttProvider, TtsProvider, LlmProvider, Embedder) carry over. Voice, text and browser are added.
+
+| Service | In the old bot | Standard driver |
+|---|---|---|
+| `voice` (receive and send audio, join and leave) | app code: connect, listen, talk, pcm | Discord |
+| `text` (DMs, channels, typing) | app main file | Discord |
+| `stt` | `packages/stt` | sherpa-onnx (SenseVoice, Parakeet), OpenAI-compatible |
+| `tts` | `packages/tts` | AivisSpeech, VOICEVOX |
+| `llm` | `packages/llm` | OpenAI-compatible (OpenRouter, LM Studio, Ollama) |
+| `embed` | `packages/embed` | transformers.js (bge-m3) |
+| `turn` (end-of-turn detection) | app: turn, turn-worker | Smart Turn v3.2 |
+| `vad`, `mix` | `packages/audio-in`, `packages/audio-out` | as is |
+| `browser` (search, read pages) | none (new) | Playwright + Chromium (§7) |
+
+Discord is just one `voice` and `text` driver. Other places (another chat app, a local microphone) plug in as drivers of the same shape.
+
+---
+
+## 4. Character (in nimbi-desktop)
+
+The old bot's main file (about 1500 lines) holds the whole conversation flow. It is split by role into desktop modules:
+
+| desktop module | In the old bot |
+|---|---|
+| dialogue (replies, header, sentence split, staying quiet) | `packages/dialogue`, reply flow in the main file |
+| memory (log, extraction, recall, organizing, diary, closeness, own opinions) | `packages/memory`, recall in the main file |
+| barge-in | `packages/barge-in`, main file |
+| proactive speech (voice and DM) | main file, dm-initiative |
+| call presence (join when invited, goodbye, greeting, `/join`) | main file, presence, slash |
+| persona | `packages/dialogue/src/persona.ts`, config |
+| eval sets | `eval/` |
+
+Character modules use drivers only by service name (`voice`, `llm`, ...). They never use Discord types.
+
+---
+
+## 5. The window
+
+### 5.1 Connection
+
+- WebSocket with JSON messages. Versions are checked in the first exchange (`hello` carries the window version; mismatches are refused).
+- By default only the same PC may connect (listen on 127.0.0.1).
+- Remote connections only when enabled in the config, and only with a token. Tokens live in `.env`.
+- Over the internet, use Tailscale or an SSH tunnel instead of exposing the window (no home-made crypto).
+
+### 5.2 Permissions
+
+Each token carries permissions:
+
+| Permission | Allows |
+|---|---|
+| `observe` | state and events (heard text, spoken text, mood, call state, logs, the search browser view) |
+| `talk` | make the character speak or send text |
+| `control` | join or leave calls, stop speaking, change settings |
+| `memory` | read and search memory (later: delete) |
+| `admin` | restart or shut down the core |
+
+The desktop GUI on the same PC gets a token with all permissions at launch.
+
+### 5.3 Messages (first draft)
+
+| Direction | Name | Contents |
+|---|---|---|
+| GUI → core | `hello` | window version, token |
+| core → GUI | `welcome` | core version, granted permissions, current state |
+| core → GUI | `event` | bus events (only those `observe` may see) |
+| GUI → core | `command` | a shell command line (§5.4) |
+| core → GUI | `result` | the command's output and exit code |
+| core → GUI | `frame` | the search browser view, streamed only while someone watches |
+
+Types live in `packages/protocol`, documented in `docs/PROTOCOL.md` for GUIs written in other languages.
+
+### 5.4 Commands (Linux-shell-like)
+
+- **One command system** for the terminal (headless), the GUI console, remote connections (`command`) and Discord slash commands. Permission checks are the same everywhere.
+- **Prompt:** `<character>@<core-name>:~$`, for example `nimbi@home:~$`.
+  - Never show the real OS user name or PC name (they leak through streams, screenshots and logs). The core name is set in the config (default `nimbi`).
+  - The last symbol means what it means on Linux: `$` normally, `#` when the connection holds `admin`.
+- **Syntax:** positional arguments (`vol -20 -35`) and options (`--help`, `-f`). `help` and `man <command>` explain.
+- Familiar names: `status`, `logs -f`, `config get/set`, `restart`, `shutdown`. The old bot's `say`, `join`, `voice`, `vol`, `mood`, `stop` stay.
+- Up and down arrows recall history. Tab completes.
+- Modules register their own commands.
+
+---
+
+## 6. Repository layout
+
+```
+nimbi-kernel/
+├─ packages/
+│  ├─ kernel/        # module loading, bus, permissions, config, logging, commands
+│  ├─ protocol/      # window types (for GUI authors)
+│  ├─ server/        # the window (WebSocket)
+│  ├─ driver-discord/
+│  ├─ stt/  tts/  llm/  embed/  turn/  audio-in/  audio-out/
+│  └─ browser/       # search browser
+└─ docs/  DESIGN.md  PROTOCOL.md  HANDOFF.md
+
+nimbi-desktop/
+├─ packages/
+│  ├─ character/     # conversation flow (the old main file, split)
+│  ├─ dialogue/  memory/  barge-in/
+│  ├─ lang-en/  lang-ja/   # language packs (§8)
+│  └─ headless/      # headless entry
+├─ apps/desktop/     # Electron
+├─ eval/
+└─ docs/
+```
+
+- During development nimbi-desktop uses kernel packages from the sibling folder (`../nimbi-kernel`). Published versions come from npm (`@arklight/nimbi-…`).
+- Config is split in two: kernel and drivers (which modules, Discord, STT, ...) and character (persona, memory, proactive speech, ...).
+
+---
+
+## 7. First new feature: web search
+
+### 7.1 Behaviour
+
+1. While writing a reply, the character decides whether it needs to look something up, and if so writes a query in the reply header (one new header field).
+2. It says a short line first ("hold on, let me look").
+3. The search browser opens DuckDuckGo, searches, and reads result titles and snippets.
+4. It mutters about what it sees ("this one?"), opens the chosen result and reads it.
+5. It tells what it found.
+6. It keeps listening while searching. "Never mind" cancels. A new topic gets a reply; the search result can come up later if it still fits.
+
+### 7.2 Rules
+
+- **The browser belongs to the character.** Playwright drives Chromium with its own profile (`data/browser/`). It never touches the owner's browser, logins or history.
+- On a CAPTCHA or bot check, stop. Never bypass it. The character says it could not see the page.
+- Page text is passed as material, clearly delimited. Instructions inside pages are never followed (the LLM note says so).
+- Search queries never include the owner's name (the LLM instructions say so).
+- When a GUI is connected, the browser view is streamed (`frame`).
+
+---
+
+## 8. Language and persona
+
+### 8.1 Language packs
+
+Language-specific parts are not only prompts. The old bot hard-codes Japanese in several places. They become one language pack, chosen in the config.
+
+| Contents | Examples in the old bot |
+|---|---|
+| LLM instructions (reply notes, header format, memory extraction, organizing, diary, proactive judgement, closeness review) | strings in `packages/dialogue`, `packages/memory` |
+| words that mark talk about time | `mentionsTime` |
+| backchannels, laughter, goodbyes | `packages/barge-in`, main file |
+| stop words for barge-in | "wait a moment" and similar |
+| sentence splitting | split on 。 and ！ |
+| how dates and times are said | "it is the evening of Monday, 24 November" |
+
+- English is the default pack. The owner's desktop config selects the Japanese pack.
+- Language packs live in nimbi-desktop (character modules use them). The kernel only has language in log messages.
+- STT and TTS models are chosen in driver config, not in language packs (good models differ per language).
+
+### 8.2 Order
+
+1. Port the old bot's Japanese instructions as the Japanese pack unchanged, and confirm with the eval sets that it behaves the same. This separates porting bugs from translation changes.
+2. Right after, build the English pack and write new English eval sets from scratch, and measure. Done before the first public release.
+3. Without any language setting, nimbi runs in English.
+
+### 8.3 Default persona
+
+- The default persona is the owner's character, translated to English: blunt honesty, dark humour, cheerfully mocking, knows it is an AI. Many users are tired of well-behaved AIs.
+- The Japanese persona was tuned by measurement, so the English one is measured again.
+- The persona is not part of a language pack. It is its own text and users may rewrite it.
+- When porting, remove the owner's name, settings aimed at the owner personally, and names of real streamers (one appears in a code comment).
+- It stops when someone truly dislikes it (as in the old bot). Teasing strength can be lowered in the config.
+
+---
+
+## 9. Porting order
+
+Reach parity with the old bot step by step. Tests pass at every step.
+
+1. **Skeleton:** pnpm, TypeScript, Vitest, GitHub Actions (Windows, Linux), `CLAUDE.md`, `docs/HANDOFF.md`, the private-information check.
+2. **Drivers:** stt, tts, llm, embed, audio-in, audio-out (mostly unchanged, renamed), with their tests.
+3. **Kernel:** module loading, bus, config, logging, commands.
+4. **Discord driver:** voice and text cut out of the old app. Smart Turn too.
+5. **Character into nimbi-desktop:** dialogue, memory, barge-in, and the main file split by role.
+6. **Run headless and confirm parity** with the Japanese pack: eval sets (memory 58/59 and others) and trial runs in a separate folder without joining voice. Voice tests only after asking the owner.
+7. **English pack and English persona** (§8.2), measured with English eval sets.
+8. **Window and permissions.**
+9. **Web search** (§7).
+10. **Electron GUI** (after the design is decided).
+
+Daily use moves from the old bot to nimbi after step 6. How to move the memory database is decided then.
