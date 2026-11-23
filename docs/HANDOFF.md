@@ -17,17 +17,31 @@ nimbi-kernel: the kernel and drivers of nimbi, a base for AI characters (design:
 ## Current state
 
 - 2026-11-24: design agreed (`docs/DESIGN.md`). Skeleton: pnpm workspace, TypeScript, Vitest, GitHub Actions (Windows, Linux), the private-information pre-commit check with tests.
-- 2026-11-24: ported `audio-in` (utterance segmenter) and `audio-out` (mixer, Opus send stream) with their tests, comments in English.
-- 2026-11-24: `kernel` has its first piece: config loading (`config/default.toml` + `config/local.toml`, unvalidated) and `parseSection` so each module validates its own section. Ported `llm` (OpenAI-compatible streaming and JSON, presets, thinking switch, fallback) with its tests and `pnpm llm:check`.
-  - Changes from the old bot: the `[llm]` section no longer holds `historyChars`/`historyDropChars` (they are dialogue settings and move to nimbi-desktop). The JSON instruction added in prompt mode is now English; check it during the parity run (§9 step 6).
+- 2026-11-24: **porting step 2 (drivers) is done.** Each package has its own config schema, English comments and messages, and the old tests translated.
+  - `kernel`: only config loading so far (`config/default.toml` + `config/local.toml`, unvalidated) and `parseSection` so each module validates its own section.
+  - `audio-in` (utterance segmenter), `audio-out` (mixer, Opus send stream).
+  - `llm`: OpenAI-compatible streaming and JSON, presets, thinking switch, fallback, `pnpm llm:check`.
+  - `tts`: VOICEVOX-compatible engines (AivisSpeech, VOICEVOX), jitter, adapters.
+  - `stt`: sherpa-onnx models in a worker thread, OpenAI-compatible transcription, `pnpm stt:models`.
+  - `embed`: embeddings in a child process, GPU/CPU choice by measurement, `pnpm embed:setup`.
+  - Real models (SenseVoice, Parakeet, bge-m3) load and run here, checked with the old bot's downloaded models linked into the gitignored `data/models`.
+
+### Changes from the old bot to check in the parity run (§9 step 6)
+
+- `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
+- The JSON instruction added in prompt mode is English now.
+- `stt` `language` defaults to empty (the model decides) instead of "ja", and SenseVoice takes the configured language (`auto` when empty) instead of hard-coded Japanese. The Japanese setup must set `language = "ja"` on its SenseVoice provider.
+- Memory embedding settings moved from `[memory.embed]` to `[embed]`. `loadEmbedder` takes the measuring texts (pass Japanese ones for a Japanese setup; synthesis time depends on the language). The Qwen3 embedding instruction is English now (bge-m3, the chosen model, has no prefix, so stored vectors are unaffected).
+- Renamed: `tidyJa` -> `tidyCjk`, `normalizeJa` -> `normalizeForScore`.
+- Not ported (they belong with the language pack or the character): `tts:check` (Japanese sample sentences), `stt:bench` (Japanese stop words and recordings), `embed:bench` and its recall scoring (memory eval data).
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9, step 2 (drivers). Done: audio-in, audio-out, llm, tts (VOICEVOX-compatible engines, jitter, adapters; its `tts:check` CLI is not ported yet because its sample sentences are language-specific). stt (sherpa-onnx models in a worker thread, OpenAI-compatible transcription, `pnpm stt:models`; real models load and run, checked 2026-11-24 with the old bot's downloaded models linked into the gitignored `data/models`). Left: embed.
-  - stt changes from the old bot: `language` defaults to empty (the model decides) instead of "ja", and SenseVoice takes the configured language (`auto` when empty) instead of hard-coded Japanese. The Japanese setup must set `language = "ja"` on its SenseVoice provider. `tidyJa` is now `tidyCjk`, `normalizeJa` is `normalizeForScore`. The `stt:bench` tool is not ported (it uses Japanese stop words and recordings; it belongs with the language pack). No English models yet (step 7). Copy with their tests, renamed to `@arklight/nimbi-…`, each module with its own config schema, removing private information while copying.
+Porting order is `docs/DESIGN.md` §9. Next is step 3: the kernel itself (module loading, event bus, service registry, logging, commands).
 
 ## Open
 
 - License (not chosen yet; the owner decides before going public).
 - npm org `@arklight` is free as of 2026-11-24 and not yet reserved.
 - The GitHub org domain verification for arklight.cc is not done yet.
+- No English speech recognition models yet (step 7).

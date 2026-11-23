@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:private": "node scripts/check-private.mjs",
     "llm:check": "tsx packages/llm/src/cli-check.ts",
-    "stt:models": "tsx packages/stt/src/cli-models.ts"
+    "stt:models": "tsx packages/stt/src/cli-models.ts",
+    "embed:setup": "tsx packages/embed/src/cli-setup.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
