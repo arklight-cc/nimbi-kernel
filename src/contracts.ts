@@ -180,7 +180,10 @@ export interface LlmService {
 // ---------- embed: text embeddings ----------
 
 export interface EmbedService {
-  /** The model's name (stored vectors are only comparable within one model). */
+  /**
+   * The model's name, with its weights once loaded (e.g. "bge-m3@q8"): stored vectors are only comparable
+   * within one. Read it after an embed() call has resolved; before that it may lack the weights.
+   */
   readonly model: string;
   /** query: what was said (the searching side). doc: what is stored. Vectors have length 1. */
   embed(texts: string[], kind: 'query' | 'doc'): Promise<Float32Array[]>;
