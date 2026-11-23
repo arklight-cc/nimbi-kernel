@@ -84,7 +84,13 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - The instructions are the persona's (`extract.md`, `extract-feeling.md`, `extract-others.md`, `[memory]`). The word lists that check the model's output are the language pack's (`[memory]`, `date.day`).
   - Compared with the old code (requests, checks, a whole run with asking again and holding back the last topic): 289 checks, 0 differences.
   - The organizing, diary and closeness instructions are already in the persona, written out from the old code.
-  - Not yet: vectors, organizing, recall and the mid-term, the diary, closeness, her own opinions, topic candidates.
+- 2026-11-24: **memory, part 3: organizing and recall** (`RecallModule`, a module of its own: it needs the talk, which wants memory).
+  - After extraction, events get vectors (`embed`), then are sorted into stories and kinds and merged per kind (`same-story.md`, `pick-kind.md`, `assign.md`, `merge.md`, `[memory.organize]`).
+  - Before a reply and before speaking first, long-term memory is searched (meaning, dates, activities, words; the search words and periods are the language pack's) and the mid-term (this call's events whose lines fell out of the conversation) goes with it. The mid-term's overflow past `midChars` goes into long-term memory. Texts: `[memory.recall]`.
+  - The embedding model's name now carries its weights (`bge-m3@q8`), as the old bot's vectors did (kernel contract note, nimbi-embed).
+  - Compared with the old code (search words, periods, ranking, verdicts, every block, a whole organizing run one at a time and in batches): 365 checks, 0 differences.
+  - Left out (only the old measuring tools used them): the other recall styles (byActor, newerWins, todayNote, no "none" rule), capped merging, re-merging lost details, and organizing only what left the window (`release`). Port them with the measuring tools if needed.
+  - Not yet: the diary, closeness, her own opinions, topic candidates.
 
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
@@ -101,7 +107,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - The note that the owner laughed while saying something now goes with every reply; the old bot added it only when memory recall was on.
 - Presence settings moved: `discord.stay` and `discord.voiceChannelId` (already the character's) are `[presence]`, as are `greetOnJoin`, `greetNowChance`, `greetDelaySec` (were `[proactive]`) and `endCallAfterLeaveSeconds` (was `[memory]`). Rejoining after a restart needs only the marker (the old bot also needed an open conversation-log session; the log comes with memory). `end` forgets the conversation even when no session was open.
 - `[discord] channelWindowMinutes` and the follow-up settings (`[proactive.dm] follow*`) are `[text]`.
-- Not ported yet: the `say`, `talk`, `jitter`, `move`, `voice` and `claude` commands, other speakers' names (`speakerNames`).
+- Not ported yet: the `say`, `talk`, `jitter`, `move`, `voice` and `claude` commands, other speakers' names (`speakerNames`; the old default named Claude). Until they come, memory has no other names: the recall rule about named people and extraction's names for other speakers are never used.
 - Memory files: the log and memory are `log.db` and `memory.db` in the memory module's data folder (were `[memory] logPath` and `path`). `[memory] channelId` is the name conversations are filed under (the old bot used its voice channel id; set it to go on with an old log), and `ownerId` is the owner's id in the log and closeness (the old bot used the Discord id). How to move the old files is decided in step 6.
 - The prototype-file check in the memory store is gone (it renamed a memory.db from before the design, 2026-11-14).
 - Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
@@ -114,7 +120,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - When closeness (the relationship part of memory) is ported: take "話し相手は「…」" (the partner line) out of the persona prompt and say who is talking in the relationship block instead, with their closeness. Until then the partner line stays (only the owner is heard and read, so it is still true). Decided with the owner 2026-11-24.
 
-- Step 5 goes on with memory (vectors and organizing, recall and the mid-term, the diary, closeness, her own opinions, topic candidates), then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
+- Step 5 goes on with memory (the diary, closeness, her own opinions, topic candidates), then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
 
 Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; nimbi-desktop only assembles. The real Discord run happens with the owner, at the latest in step 6.
 
