@@ -6,4 +6,5 @@ export interface Leak {
 }
 export function envValues(text: string): string[];
 export function privateWords(text: string): { words: string[]; envFiles: string[] };
+export function containsWord(text: string, word: string): boolean;
 export function findLeaks(diff: string, files: string[], secrets: string[], words: string[]): Leak[];

@@ -42,6 +42,25 @@ export function privateWords(text) {
   return { words, envFiles };
 }
 
+const isLatinWord = (w) => /^[A-Za-z0-9._-]+$/.test(w);
+
+/**
+ * Whether text contains the private word. Latin words count only when they stand on their own:
+ * not right after a letter, and not followed by a lowercase letter (so "token" does not match "ken",
+ * but "kenName" and "ken_x" do). Other scripts (Japanese, ...) match anywhere.
+ */
+export function containsWord(text, word) {
+  const lower = text.toLowerCase();
+  const w = word.toLowerCase();
+  if (!isLatinWord(word)) return lower.includes(w);
+  for (let at = lower.indexOf(w); at >= 0; at = lower.indexOf(w, at + 1)) {
+    const before = text[at - 1] ?? '';
+    const after = text[at + w.length] ?? '';
+    if (!/[A-Za-z]/.test(before) && !/[a-z]/.test(after)) return true;
+  }
+  return false;
+}
+
 /**
  * Finds leaks in a unified diff (only added lines are checked) and in file names.
  * Returns where each leak is and what kind it is, never the value itself.
@@ -50,9 +69,8 @@ export function findLeaks(diff, files, secrets, words) {
   const leaks = [];
   for (const f of files) {
     if (FORBIDDEN_PATHS.some((p) => p.test(f)) && !ALLOWED_ENV_FILES.some((p) => p.test(f))) leaks.push({ file: f, line: 0, kind: 'forbidden file' });
-    const lower = f.toLowerCase();
     words.forEach((w, i) => {
-      if (lower.includes(w.toLowerCase())) leaks.push({ file: f, line: 0, kind: `private word #${i + 1} in the file name` });
+      if (containsWord(f, w)) leaks.push({ file: f, line: 0, kind: `private word #${i + 1} in the file name` });
     });
   }
   let file = '';
@@ -69,10 +87,9 @@ export function findLeaks(diff, files, secrets, words) {
     }
     if (raw.startsWith('+')) {
       const text = raw.slice(1);
-      const lower = text.toLowerCase();
       if (secrets.some((s) => text.includes(s))) leaks.push({ file, line: lineNo, kind: 'a value from an env file' });
       words.forEach((w, i) => {
-        if (lower.includes(w.toLowerCase())) leaks.push({ file, line: lineNo, kind: `private word #${i + 1}` });
+        if (containsWord(text, w)) leaks.push({ file, line: lineNo, kind: `private word #${i + 1}` });
       });
       lineNo++;
     } else if (!raw.startsWith('-')) {

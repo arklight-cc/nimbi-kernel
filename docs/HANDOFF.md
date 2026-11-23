@@ -23,7 +23,8 @@ nimbi-kernel: the kernel and drivers of nimbi, a base for AI characters (design:
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9, step 2 (drivers). Done: audio-in, audio-out, llm, tts (VOICEVOX-compatible engines, jitter, adapters; its `tts:check` CLI is not ported yet because its sample sentences are language-specific). Left: stt, embed. Copy with their tests, renamed to `@arklight/nimbi-…`, each module with its own config schema, removing private information while copying.
+Porting order is `docs/DESIGN.md` §9, step 2 (drivers). Done: audio-in, audio-out, llm, tts (VOICEVOX-compatible engines, jitter, adapters; its `tts:check` CLI is not ported yet because its sample sentences are language-specific). stt (sherpa-onnx models in a worker thread, OpenAI-compatible transcription, `pnpm stt:models`; real models load and run, checked 2026-11-24 with the old bot's downloaded models linked into the gitignored `data/models`). Left: embed.
+  - stt changes from the old bot: `language` defaults to empty (the model decides) instead of "ja", and SenseVoice takes the configured language (`auto` when empty) instead of hard-coded Japanese. The Japanese setup must set `language = "ja"` on its SenseVoice provider. `tidyJa` is now `tidyCjk`, `normalizeJa` is `normalizeForScore`. The `stt:bench` tool is not ported (it uses Japanese stop words and recordings; it belongs with the language pack). No English models yet (step 7). Copy with their tests, renamed to `@arklight/nimbi-…`, each module with its own config schema, removing private information while copying.
 
 ## Open
 
