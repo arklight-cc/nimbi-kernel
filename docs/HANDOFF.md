@@ -53,6 +53,11 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - 2026-11-24: **step 5 started: `nimbi-brain`.** The persona loader (`persona.toml` + instruction `.md` files; header words, phrase habits, note templates) and the language pack loader (`lang.toml`: sentence marks, speakable rules) are strict (a misplaced TOML key is an error). Ported with the persona and pack as inputs: the reply header reader, sentence splitting, `speakable`, the repeated-phrase note, cutting after N sentences. Tests use Japanese fixtures written for them.
 
+- 2026-11-24: **the dialogue is in the brain**, with the Japanese persona (`nimbi-persona-default/ja`) and language pack (`nimbi-lang-ja`) as data repositories (private, no CI yet; the pre-commit check is on).
+  - The persona texts were generated from the old bot's code, not retyped. A comparison script fed the old and new code the same inputs (prompt in all 32 setting combinations, traits, header words, sentence splitting at several chunk sizes, speakable, sentence limits, time words, dates, repeated phrases, and whole conversations with notes, other speakers, memory, cut-offs, silence, speaking first and warm-up): 359 checks, 0 differences.
+  - Persona `.md` texts are read with CRLF turned into LF, so a Windows checkout gives the same text.
+  - Before going public, look again at persona lines aimed at the owner personally (for example, teasing the person who runs her as a sloppy developer) and the Discord mention in the prompt.
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
