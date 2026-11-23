@@ -1,9 +1,0 @@
-{
-  "name": "@arklight/nimbi-audio-in",
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
-  "dependencies": {}
-}

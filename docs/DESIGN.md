@@ -150,7 +150,7 @@ The old bot's main file (about 1500 lines) holds the whole conversation flow. It
 | desktop module | In the old bot |
 |---|---|
 | dialogue (replies, header, sentence split, staying quiet) | `packages/dialogue`, reply flow in the main file |
-| memory (log, extraction, recall, organizing, diary, closeness, own opinions) | `packages/memory`, recall in the main file |
+| memory use (when to recall, closeness, diary, own opinions); storage and search are `nimbi-memory` | `packages/memory`, recall in the main file |
 | barge-in | `packages/barge-in`, main file |
 | proactive speech (voice and DM) | main file, dm-initiative |
 | call presence (join when invited, goodbye, greeting, `/join`) | main file, presence, slash |
@@ -195,7 +195,7 @@ The desktop GUI on the same PC gets a token with all permissions at launch.
 | core → GUI | `result` | the command's output and exit code |
 | core → GUI | `frame` | the search browser view, streamed only while someone watches |
 
-Types live in `packages/protocol`, documented in `docs/PROTOCOL.md` for GUIs written in other languages.
+Types live in the kernel, documented in `docs/PROTOCOL.md` for GUIs written in other languages.
 
 ### 5.4 Commands (Linux-shell-like)
 
@@ -212,30 +212,32 @@ Types live in `packages/protocol`, documented in `docs/PROTOCOL.md` for GUIs wri
 
 ## 6. Repository layout
 
-```
-nimbi-kernel/
-├─ packages/
-│  ├─ kernel/        # module loading, bus, permissions, config, logging, commands
-│  ├─ protocol/      # window types (for GUI authors)
-│  ├─ server/        # the window (WebSocket)
-│  ├─ driver-discord/
-│  ├─ stt/  tts/  llm/  embed/  turn/  audio-in/  audio-out/
-│  └─ browser/       # search browser
-└─ docs/  DESIGN.md  PROTOCOL.md  HANDOFF.md
+Every module is its own repository, so someone who wants to change one part forks only that part.
+Modules depend only on `@arklight/nimbi-kernel` and outside libraries, never on each other; they talk
+through the kernel (services, events, commands). That also means any module can live anywhere,
+including other people's repositories.
 
-nimbi-desktop/
-├─ packages/
-│  ├─ character/     # conversation flow (the old main file, split)
-│  ├─ dialogue/  memory/  barge-in/
-│  ├─ lang-en/  lang-ja/   # language packs (§8)
-│  └─ headless/      # headless entry
-├─ apps/desktop/     # Electron
-├─ eval/
-└─ docs/
-```
+| Repository | Contents |
+|---|---|
+| `nimbi-kernel` | the kernel: module loading, bus, services, config, logging, commands; later the window and permissions (with its message types). Also the project-wide docs (`docs/DESIGN.md`, `docs/HANDOFF.md`) |
+| `nimbi-stt` | speech recognition |
+| `nimbi-tts` | speech synthesis |
+| `nimbi-llm` | language models |
+| `nimbi-embed` | text embeddings |
+| `nimbi-audio-in` | utterance boundaries (16 kHz mono in) |
+| `nimbi-audio-out` | the playback mixer (48 kHz stereo out) |
+| `nimbi-discord` | Discord voice and text, including Discord's audio format and the Opus send stream |
+| `nimbi-turn` | end-of-turn detection (Smart Turn); made in step 4 |
+| `nimbi-memory` | memory: storing, searching, extracting, forgetting, its commands and eval data; made in step 5 |
+| `nimbi-browser` | the search browser; made in step 9 |
+| `nimbi-desktop` | the distribution: character (conversation flow, closeness, persona), language packs, headless entry, Electron GUI, eval sets. It gathers every module and runs their tests together |
 
-- During development nimbi-desktop uses kernel packages from the sibling folder (`../nimbi-kernel`). Published versions come from npm (`@arklight/nimbi-…`).
-- Config is split in two: kernel and drivers (which modules, Discord, STT, ...) and character (persona, memory, proactive speech, ...).
+- Each repository is one package at its root (`@arklight/nimbi-<name>`), with its own tests, CI and the private-information check.
+- During development, repositories sit side by side and use the kernel from `../nimbi-kernel` (`link:`). Published versions will come from npm with a kernel version range.
+- Modules write config schemas with the `z` the kernel exports, so there is one copy of zod.
+- The CI of a module checks out the private kernel with the org secret `NIMBI_READ_TOKEN` (read-only). Without it, CI fails and says so.
+- Memory is split: `nimbi-memory` stores and finds; the character decides when to recall and how to use it. The memory extraction instructions are language-dependent and come from the language pack.
+- Config is split in two: kernel and modules (which modules, Discord, STT, ...) and character (persona, memory use, proactive speech, ...).
 
 ---
 
@@ -300,7 +302,7 @@ Language-specific parts are not only prompts. The old bot hard-codes Japanese in
 Reach parity with the old bot step by step. Tests pass at every step.
 
 1. **Skeleton:** pnpm, TypeScript, Vitest, GitHub Actions (Windows, Linux), `CLAUDE.md`, `docs/HANDOFF.md`, the private-information check.
-2. **Drivers:** stt, tts, llm, embed, audio-in, audio-out (mostly unchanged, renamed), with their tests.
+2. **Drivers:** stt, tts, llm, embed, audio-in, audio-out (mostly unchanged, renamed), with their tests. (Afterwards split into one repository each, §6.)
 3. **Kernel:** module loading, bus, config, logging, commands.
 4. **Discord driver:** voice and text cut out of the old app. Smart Turn too.
 5. **Character into nimbi-desktop:** dialogue, memory, barge-in, and the main file split by role.
