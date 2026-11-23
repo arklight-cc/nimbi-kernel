@@ -51,6 +51,8 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - 2026-11-24 (decided with the owner): the character is `nimbi-brain` (dialogue, mood, initiative, barge-in, presence, memory with storage, closeness, diary), not desktop modules and not one repository per behaviour (they are tightly bound). Agreements between brain modules stay inside the brain, not in the kernel. Every LLM instruction moves from code into the persona, which also lists the allowed header values (moods, moves). Language packs keep only word material. Desktop holds no behaviour.
 
+- 2026-11-24: **step 5 started: `nimbi-brain`.** The persona loader (`persona.toml` + instruction `.md` files; header words, phrase habits, note templates) and the language pack loader (`lang.toml`: sentence marks, speakable rules) are strict (a misplaced TOML key is an error). Ported with the persona and pack as inputs: the reply header reader, sentence splitting, `speakable`, the repeated-phrase note, cutting after N sentences. Tests use Japanese fixtures written for them.
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -58,6 +60,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - `stt` `language` defaults to empty (the model decides) instead of "ja", and SenseVoice takes the configured language (`auto` when empty) instead of hard-coded Japanese. The Japanese setup must set `language = "ja"` on its SenseVoice provider.
 - Memory embedding settings moved from `[memory.embed]` to `[embed]`. `loadEmbedder` takes the measuring texts (pass Japanese ones for a Japanese setup; synthesis time depends on the language). The Qwen3 embedding instruction is English now (bge-m3, the chosen model, has no prefix, so stored vectors are unaffected).
 - Renamed: `tidyJa` -> `tidyCjk`, `normalizeJa` -> `normalizeForScore`.
+- Brain: the repeated-phrase opening and edge marks come from the language pack (clause + stops + …), so "，" and "," now count too (the old list was 、。！？!?…).
 - Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
 - Discord: `stay`, `voiceChannelId`, `channelWindowMinutes` and `leaveAfterMs` are the character's settings now (which call to join, when to answer in a channel). `discord.voice = false` replaces `--no-join`.
 - Discord: a channel message that was only the bot's mention arrives as empty text with `mentioned: true` (the old app turned it into a Japanese note; the character does that now).
