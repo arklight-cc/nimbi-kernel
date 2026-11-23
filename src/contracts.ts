@@ -185,3 +185,128 @@ export interface EmbedService {
   /** query: what was said (the searching side). doc: what is stored. Vectors have length 1. */
   embed(texts: string[], kind: 'query' | 'doc'): Promise<Float32Array[]>;
 }
+
+// ---------- hearing: the owner's voice, cut into utterances and written down (the ears) ----------
+// Hearing only measures and transcribes. What an utterance means (a stop word, a backchannel) and what
+// to do about it is the character's choice.
+
+/** One finished utterance. */
+export type HeardUtterance = {
+  /** Ask for the accurate transcript with this (HearingService.accurate). */
+  id: number;
+  /** The quick transcript; the accurate one when fromEarly. */
+  quick: SttOutcome;
+  /** Whether quick is the accurate transcript made at the pause, because no voice came after it (same audio). */
+  fromEarly: boolean;
+  /** How the voice sounded (laughing, ...), from the fast stage. null when not known. */
+  tags: { emotion?: string; event?: string } | null;
+  durationMs: number;
+  /** Length of the parts loud enough to count as voice. */
+  voicedMs: number;
+  avgDb: number;
+  peakDb: number;
+  /** It started from sustained quiet voice (mumbling). */
+  quiet: boolean;
+};
+
+export interface HearingService {
+  /** Whether the owner is in the middle of an utterance. */
+  readonly speaking: boolean;
+  /** Audio of the current utterance so far (ms). */
+  readonly elapsedAudioMs: number;
+  /**
+   * Starts quick transcripts of the current utterance (hear.partial), from fromMs (default: now) until it
+   * ends or unwatch() is called. Used while the character is talking, to notice being talked over.
+   */
+  watch(fromMs?: number): void;
+  unwatch(): void;
+  /** The accurate transcript of a finished utterance (the early one when it is the same audio). */
+  accurate(id: number): Promise<SttOutcome>;
+  /** Loudness floors (dB); can change while running. */
+  readonly levels: { minVolumeDb: number; quietMinDb: number };
+}
+
+export interface HearingEvents {
+  /** An utterance started. at: performance.now(). */
+  'hear.start': { at: number };
+  /** Every 20 ms while an utterance goes on. watchedMs: audio since watch() began, or null when not watching. */
+  'hear.tick': { at: number; elapsedAudioMs: number; watchedMs: number | null };
+  /**
+   * A quick transcript while watching. audioMs: how much audio (since watch() began) it covers. again:
+   * no new audio came, so the last text is given again with the time so far.
+   */
+  'hear.partial': { text: string; audioMs: number; ms: number; at: number; again: boolean };
+  /** The voice paused (the end is not decided yet): the accurate transcript of the audio so far. A reply may start. */
+  'hear.early': { text: string; durationMs: number; emotion?: string; event?: string };
+  /** The last hear.early no longer stands (the voice came back, or the utterance ended with more audio). */
+  'hear.early-dropped': Record<string, never>;
+  /** The utterance ended; its transcript follows in hear.end (or hear.failed). at: performance.now(). */
+  'hear.stop': { id: number; at: number };
+  'hear.end': HeardUtterance;
+  /** Recognition failed for an utterance. */
+  'hear.failed': { id: number; message: string; durationMs: number };
+}
+
+// ---------- speech: saying sentences aloud (the mouth) ----------
+
+export type SpeechLine = {
+  text: string;
+  /** Performance move (tts may read it with another voice). */
+  move?: string;
+  style?: Partial<TtsStyle>;
+  /** Silence before this sentence. */
+  pauseMs?: number;
+};
+
+export type SpeechTakeOptions = {
+  /** Synthesize but do not play until release() (a reply made before the owner finished). */
+  held?: boolean;
+  /** Asked before the first sentence plays. false holds the take until release(), and calls onWait. */
+  canStart?: () => boolean;
+  /** How many sentences are synthesized at a time (adding the next waits for the one this many back). Default 2. */
+  lookahead?: number;
+  onWait?: () => void;
+  /** The first sentence went into the playback queue. */
+  onFirstAudio?: () => void;
+  /** A sentence of this take finished playing. */
+  onLineDone?: () => void;
+};
+
+export type SpeechLineState = {
+  text: string;
+  /** Put into the playback queue. */
+  played: boolean;
+  /** Played to the end. */
+  done: boolean;
+};
+
+/** One reply being said: its sentences in order. */
+export interface SpeechTake {
+  /** Every sentence added so far, in order. */
+  readonly lines: readonly SpeechLineState[];
+  /** Synthesized sound is kept back (held, or canStart said no) until release(). */
+  readonly held: boolean;
+  /** performance.now() when its first sentence was queued; 0 before. */
+  readonly firstAudioAt: number;
+  /** Adds a sentence. Resolves once the next one may be added (it waits so synthesis stays only lookahead ahead). */
+  add(line: SpeechLine): Promise<void>;
+  /** Resolves when every added sentence has been queued, held or dropped (synthesis failed). */
+  settled(): Promise<void>;
+  /** Plays what was held, and plays the rest as it comes. */
+  release(): void;
+  /** Stops synthesizing and forgets the take. Sound already queued is left to finishCurrent() / clear(). */
+  cancel(): void;
+}
+
+export interface SpeechService {
+  /** Sound is playing. */
+  readonly playing: boolean;
+  take(opts?: SpeechTakeOptions): SpeechTake;
+  /** Lowers the volume (db negative), ramping over rampMs. */
+  duck(db: number, rampMs: number): void;
+  restore(rampMs: number): void;
+  /** Finishes the sentence playing and drops the rest. */
+  finishCurrent(): void;
+  /** Stops now and drops everything. */
+  clear(): void;
+}

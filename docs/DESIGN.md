@@ -128,7 +128,7 @@ interface ModuleContext {
 
 The old bot's provider interfaces (SttProvider, TtsProvider, LlmProvider, Embedder) carry over. Voice, text and browser are added.
 
-The shapes of the standard services and their events live in the kernel (`src/contracts.ts`), types only, like Linux's headers: drivers implement them and the character uses them, and neither imports the other. All of `voice`, `text`, `turn`, `stt`, `tts`, `llm` and `embed` are there. A provider's errors carry `kind` and `provider`.
+The shapes of the standard services and their events live in the kernel (`src/contracts.ts`), types only, like Linux's headers: drivers implement them and the character uses them, and neither imports the other. All of `voice`, `text`, `turn`, `stt`, `tts`, `llm`, `embed`, `hearing` and `speech` are there. A provider's errors carry `kind` and `provider`.
 
 | Service | In the old bot | Standard driver |
 |---|---|---|
@@ -139,8 +139,11 @@ The shapes of the standard services and their events live in the kernel (`src/co
 | `llm` | `packages/llm` | OpenAI-compatible (OpenRouter, LM Studio, Ollama) |
 | `embed` | `packages/embed` | transformers.js (bge-m3) |
 | `turn` (end-of-turn detection) | app: turn, turn-worker | Smart Turn v3.2 (`nimbi-turn`) |
-| `vad`, `mix` | `packages/audio-in`, `packages/audio-out` | as is |
+| `hearing` (the owner's voice cut into utterances and written down, end-of-turn detection, the early transcript at a pause, quick transcripts while she talks) | `packages/audio-in`, the hearing half of the app's listen code | `nimbi-audio-in` |
+| `speech` (sentences synthesized ahead and played in order, held until released, ducking, stopping, what was actually spoken) | `packages/audio-out`, the playback half of the app's talk code | `nimbi-audio-out` |
 | `browser` (search, read pages) | none (new) | Playwright + Chromium (§7) |
+
+Ears, mouth and head: `hearing` and `speech` only do the mechanics and judge nothing. Whether to reply, to let a backchannel pass, to speak first, or to stop when talked over (which depends on her mood and on stop words from the language pack) is the brain's choice. While she talks, hearing reports quick transcripts every 0.2 s, the brain decides, and tells speech to duck or stop; it is all one process, so this adds no delay.
 
 Discord is just one `voice` and `text` driver. Other places (another chat app, a local microphone) plug in as drivers of the same shape.
 
@@ -154,10 +157,10 @@ Everything that thinks, remembers and feels is one repository, `nimbi-brain`. It
 
 | brain module | In the old bot |
 |---|---|
-| dialogue (listen, reply, speak; header; sentence split; staying quiet) | `packages/dialogue`, reply flow in the main file |
+| dialogue (whether and what to reply, header, sentence split, staying quiet, recording what was actually said) | `packages/dialogue`, reply flow in the main file, the deciding half of listen and talk |
 | mood (the mood the character is in, from the reply header) | main file (`nextMood`), header |
 | initiative (speaking first, in voice and by DM) | main file, dm-initiative |
-| barge-in (how she stops when talked over) | `packages/barge-in`, main file |
+| barge-in (whether she stops when talked over; stop words and backchannels come from the language pack) | `packages/barge-in`, main file |
 | presence (joining when invited, greeting, goodbye) | main file, presence |
 | memory (log, store, search, extraction, organizing, diary, feelings, closeness, own opinions) | `packages/memory`, recall in the main file |
 | eval sets | `eval/` |
@@ -237,8 +240,8 @@ including other people's repositories.
 | `nimbi-tts` | speech synthesis |
 | `nimbi-llm` | language models |
 | `nimbi-embed` | text embeddings |
-| `nimbi-audio-in` | utterance boundaries (16 kHz mono in) |
-| `nimbi-audio-out` | the playback mixer (48 kHz stereo out) |
+| `nimbi-audio-in` | the `hearing` module: utterance boundaries (16 kHz mono in), transcripts, end-of-turn detection |
+| `nimbi-audio-out` | the `speech` module: synthesis ahead, the playback mixer (48 kHz stereo out) |
 | `nimbi-discord` | Discord voice and text, including Discord's audio format and the Opus send stream |
 | `nimbi-turn` | end-of-turn detection (Smart Turn) |
 | `nimbi-brain` | the character's behaviour: dialogue, mood, initiative, barge-in, presence, memory (with storage), closeness, diary, and their eval sets (§4) |

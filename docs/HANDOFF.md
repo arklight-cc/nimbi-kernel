@@ -60,6 +60,14 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - 2026-11-24: **mood is in the brain.** `PersonaModule` (`[persona]`: dir, langDir, name, userName, extraPrompt; refuses a persona and pack in different languages) provides `persona`; `MoodModule` provides `mood`, follows `brain.feeling` events and emits `brain.mood`; `mood [0-1]` command. Baseline, pull and the shift per feeling are in the persona (`[mood]`). The brain's own events and services are declared in `src/events.ts`. Mood matches the old formula (comparison now 376 checks, 0 differences).
 
+- 2026-11-24 (decided with the owner): **ears, mouth and head.** Hearing and speaking are mechanics and live in the audio modules; what to do about it is the brain's. Kernel 0.4.0 has their shapes (`hearing`, `speech`, `hear.*` events).
+  - `nimbi-audio-in` is the `hearing` module (`[hearing]`, `vol` command): utterances from `voice.audio`, the quick transcript at the end and the accurate one on request, the early transcript at a short pause, end-of-turn detection with its hit count, and quick transcripts while watched. It judges nothing about meaning.
+  - `nimbi-audio-out` is the `speech` module: a take per reply, sentences synthesized two at a time and played in order, held until released (an early reply, or one waiting while the owner talks), pauses before sentences, ducking and stopping; the mixer is what `voice` plays.
+  - `nimbi-tts`: the conversation voice applies the speaking pace (`speed`, `speedByLength`) before the jitter, as the old bot's synth did.
+  - `nimbi-brain` `TalkModule` (`[talk]` with `[talk.bargein]`; `talk` service; `chat`, `stop`, `forget` commands; `brain.heard` and `brain.said` events): the old listen and talk flow and the barge-in judge. Stop words, backchannels, fillers and laughter come from the language pack (`[heard]`), the delivery per move and the laughter texts from the persona (`[delivery]`, `dialogue.laughed`, `dialogue.laughing`). Other modules add to what goes with a reply through `talk.addContext` (memory will).
+  - Compared with the old code on the same inputs (stop words, backchannels and laughter over about 100 texts, the judge over timelines at four moods, delivery styles, pauses, and the Talker over 11 scenarios with cut-offs, merging, early replies used and missed, waiting while the owner talks, errors, silence and speaking first): 1142 checks, 0 differences. The dialogue comparison still gives 376, 0.
+  - `nimbi-audio-in` and `nimbi-audio-out` now use the kernel, so their CI needs the repository secret `NIMBI_READ_TOKEN` too.
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -68,7 +76,12 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - Memory embedding settings moved from `[memory.embed]` to `[embed]`. `loadEmbedder` takes the measuring texts (pass Japanese ones for a Japanese setup; synthesis time depends on the language). The Qwen3 embedding instruction is English now (bge-m3, the chosen model, has no prefix, so stored vectors are unaffected).
 - Renamed: `tidyJa` -> `tidyCjk`, `normalizeJa` -> `normalizeForScore`.
 - Persona (Japanese): the three changes above were made on purpose; everything else in the prompt is the old text.
-- `mood` command: messages are English, and setting it no longer prints how many seconds until she stops (that belongs to barge-in; it comes back with barge-in).
+- `mood` command: messages are English; how many seconds until she stops is shown when the voice conversation runs.
+- `[bargein]` is split: the hearing parts (`endSilenceMs`, `earlyReplyMs`, `turnDetect`, `turnThreshold`, `turnHoldMs`, `minVolumeDb`, `quietMinDb`, `quietSustainMs`, `partialEveryMs`, `partialUntilMs`) are `[hearing]`, with `partialFromMs` (the old `minStopWordMs` also decided when quick transcripts start); the rest is `[talk.bargein]`. `persona.pauseMs`, `through`, `maxOutputTokens`, `minSentenceChars`, `splitFirstClause`, `minClauseChars`, `maxSentences` are `[talk]`, as are `historyChars`/`historyDropChars`. `fallbackLine` is in the persona. The move styles (`MOVE_STYLES`) are the persona's `[delivery]`.
+- Voice logs are English.
+- `vol`: English; shows the loudness of the last utterance whatever it was, and no longer counts the short sounds it dropped.
+- The note that the owner laughed while saying something now goes with every reply; the old bot added it only when memory recall was on.
+- Not ported yet: the `say`, `talk`, `jitter`, `move`, `voice` and `claude` commands, other speakers' names (`speakerNames`), saving what was said to the conversation log (with memory).
 - Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
 - Discord: `stay`, `voiceChannelId`, `channelWindowMinutes` and `leaveAfterMs` are the character's settings now (which call to join, when to answer in a channel). `discord.voice = false` replaces `--no-join`.
 - Discord: a channel message that was only the bot's mention arrives as empty text with `mentioned: true` (the old app turned it into a Japanese note; the character does that now).
@@ -78,6 +91,8 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 ## Next
 
 - When closeness (the relationship part of memory) is ported: take "話し相手は「…」" (the partner line) out of the persona prompt and say who is talking in the relationship block instead, with their closeness. Until then the partner line stays (only the owner is heard and read, so it is still true). Decided with the owner 2026-11-24.
+
+- Step 5 goes on with initiative (speaking first in voice and by DM), presence (joining, greeting, goodbye) and memory, then nimbi-desktop assembles everything for a headless run without voice.
 
 Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; nimbi-desktop only assembles. The real Discord run happens with the owner, at the latest in step 6.
 
