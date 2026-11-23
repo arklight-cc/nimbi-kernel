@@ -10,7 +10,8 @@
     "prepare": "git config core.hooksPath .githooks",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "check:private": "node scripts/check-private.mjs"
+    "check:private": "node scripts/check-private.mjs",
+    "llm:check": "tsx packages/llm/src/cli-check.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

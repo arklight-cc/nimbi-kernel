@@ -18,10 +18,12 @@ nimbi-kernel: the kernel and drivers of nimbi, a base for AI characters (design:
 
 - 2026-11-24: design agreed (`docs/DESIGN.md`). Skeleton: pnpm workspace, TypeScript, Vitest, GitHub Actions (Windows, Linux), the private-information pre-commit check with tests.
 - 2026-11-24: ported `audio-in` (utterance segmenter) and `audio-out` (mixer, Opus send stream) with their tests, comments in English.
+- 2026-11-24: `kernel` has its first piece: config loading (`config/default.toml` + `config/local.toml`, unvalidated) and `parseSection` so each module validates its own section. Ported `llm` (OpenAI-compatible streaming and JSON, presets, thinking switch, fallback) with its tests and `pnpm llm:check`.
+  - Changes from the old bot: the `[llm]` section no longer holds `historyChars`/`historyDropChars` (they are dialogue settings and move to nimbi-desktop). The JSON instruction added in prompt mode is now English; check it during the parity run (§9 step 6).
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9. Next is step 2: copy the drivers (stt, tts, llm, embed, audio-in, audio-out) from the old bot with their tests, renamed to `@arklight/nimbi-…`, removing private information while copying.
+Porting order is `docs/DESIGN.md` §9, step 2 (drivers). Done: audio-in, audio-out, llm. Left: tts, stt, embed. Copy with their tests, renamed to `@arklight/nimbi-…`, each module with its own config schema, removing private information while copying.
 
 ## Open
 
