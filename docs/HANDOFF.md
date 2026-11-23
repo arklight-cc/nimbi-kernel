@@ -77,6 +77,15 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - 2026-11-24: **talking in text is in the brain** (`TextTalkModule`, `[text]`). DMs always, a channel after a mention and then for `channelWindowMinutes`; answered aloud when the owner is in her call. A person's pace: a moment to read (the reply is made meanwhile), "typing..." for as long as typing takes, then send; a message while she types is answered together with the one before. Emoji reactions from the header. A possible invitation adds a note (the owner in a call or not); `join` in the header makes her join through `presence.joinOwner`. One more message when the owner stops answering: after the header's wait (never sooner than 1.5 times their usual answer time), the judge (`follow-judge.md`) times a per-stage factor is the chance; then she waits for them. All texts are in the persona (`[text]`, `follow-judge.md`, generated from the old code), the invitation words in the language pack (`[phrases] callRequest`). Voice and text share one conversation (`talk.dialogue`); `brain.said` says which. Compared with the old code (texts, invitation words, reading and typing times, the follow judge): the talk comparison is 1560 checks, 0 differences.
   - The closeness stage is "friends" until closeness comes with memory.
 
+- 2026-11-24: **memory, part 1 and 2: the log and extraction** (`MemoryModule`, `[memory]`; `memory` service).
+  - Every line, hers and the owner's, aloud and in text, goes into `log.db` in the module's data folder. A reply points back to the first thing it answered.
+  - `memory.db` sits next to it. Both have the old bot's tables (compared table by table, row by row: 29 checks, 0 differences), so the old files open as they are.
+  - Extraction runs when a conversation ends (quiet for `sessionGapMinutes`, or `brain.call-ended`), when `extractChars` pile up, and every minute.
+  - The instructions are the persona's (`extract.md`, `extract-feeling.md`, `extract-others.md`, `[memory]`). The word lists that check the model's output are the language pack's (`[memory]`, `date.day`).
+  - Compared with the old code (requests, checks, a whole run with asking again and holding back the last topic): 289 checks, 0 differences.
+  - The organizing, diary and closeness instructions are already in the persona, written out from the old code.
+  - Not yet: vectors, organizing, recall and the mid-term, the diary, closeness, her own opinions, topic candidates.
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -92,7 +101,9 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - The note that the owner laughed while saying something now goes with every reply; the old bot added it only when memory recall was on.
 - Presence settings moved: `discord.stay` and `discord.voiceChannelId` (already the character's) are `[presence]`, as are `greetOnJoin`, `greetNowChance`, `greetDelaySec` (were `[proactive]`) and `endCallAfterLeaveSeconds` (was `[memory]`). Rejoining after a restart needs only the marker (the old bot also needed an open conversation-log session; the log comes with memory). `end` forgets the conversation even when no session was open.
 - `[discord] channelWindowMinutes` and the follow-up settings (`[proactive.dm] follow*`) are `[text]`.
-- Not ported yet: the `say`, `talk`, `jitter`, `move`, `voice` and `claude` commands, other speakers' names (`speakerNames`), saving what was said to the conversation log (with memory).
+- Not ported yet: the `say`, `talk`, `jitter`, `move`, `voice` and `claude` commands, other speakers' names (`speakerNames`).
+- Memory files: the log and memory are `log.db` and `memory.db` in the memory module's data folder (were `[memory] logPath` and `path`). `[memory] channelId` is the name conversations are filed under (the old bot used its voice channel id; set it to go on with an old log), and `ownerId` is the owner's id in the log and closeness (the old bot used the Discord id). How to move the old files is decided in step 6.
+- The prototype-file check in the memory store is gone (it renamed a memory.db from before the design, 2026-11-14).
 - Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
 - Discord: `stay`, `voiceChannelId`, `channelWindowMinutes` and `leaveAfterMs` are the character's settings now (which call to join, when to answer in a channel). `discord.voice = false` replaces `--no-join`.
 - Discord: a channel message that was only the bot's mention arrives as empty text with `mentioned: true` (the old app turned it into a Japanese note; the character does that now).
@@ -103,7 +114,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - When closeness (the relationship part of memory) is ported: take "話し相手は「…」" (the partner line) out of the persona prompt and say who is talking in the relationship block instead, with their closeness. Until then the partner line stays (only the owner is heard and read, so it is still true). Decided with the owner 2026-11-24.
 
-- Step 5 goes on with memory (storage, extraction, recall, organizing, diary, closeness, her own opinions, topic candidates), then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
+- Step 5 goes on with memory (vectors and organizing, recall and the mid-term, the diary, closeness, her own opinions, topic candidates), then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
 
 Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; nimbi-desktop only assembles. The real Discord run happens with the owner, at the latest in step 6.
 
