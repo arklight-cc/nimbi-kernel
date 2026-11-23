@@ -56,7 +56,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - 2026-11-24: **the dialogue is in the brain**, with the Japanese persona (`nimbi-persona-default/ja`) and language pack (`nimbi-lang-ja`) as data repositories (private, no CI yet; the pre-commit check is on).
   - The persona texts were generated from the old bot's code, not retyped. A comparison script fed the old and new code the same inputs (prompt in all 32 setting combinations, traits, header words, sentence splitting at several chunk sizes, speakable, sentence limits, time words, dates, repeated phrases, and whole conversations with notes, other speakers, memory, cut-offs, silence, speaking first and warm-up): 359 checks, 0 differences.
   - Persona `.md` texts are read with CRLF turned into LF, so a Windows checkout gives the same text.
-  - Changed on purpose (asked by the owner, 2026-11-24): the persona no longer says she talks "on Discord", and the trait line about the person running her (liking them but teasing them as a sloppy developer) is removed: how she treats someone comes from closeness (the relationship stages ported with memory), not from a fixed line. The comparison script undoes exactly these two changes before comparing and still finds 0 differences.
+  - Changed on purpose (asked by the owner, 2026-11-24): the persona no longer says she talks "on Discord" or that it is "a call at home, among family only", and the trait line about the person running her (liking them but teasing them as a sloppy developer) is removed: how she treats someone comes from closeness (the relationship stages ported with memory), not from a fixed line. The comparison script undoes exactly these two changes before comparing and still finds 0 differences.
 
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
@@ -65,7 +65,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - `stt` `language` defaults to empty (the model decides) instead of "ja", and SenseVoice takes the configured language (`auto` when empty) instead of hard-coded Japanese. The Japanese setup must set `language = "ja"` on its SenseVoice provider.
 - Memory embedding settings moved from `[memory.embed]` to `[embed]`. `loadEmbedder` takes the measuring texts (pass Japanese ones for a Japanese setup; synthesis time depends on the language). The Qwen3 embedding instruction is English now (bge-m3, the chosen model, has no prefix, so stored vectors are unaffected).
 - Renamed: `tidyJa` -> `tidyCjk`, `normalizeJa` -> `normalizeForScore`.
-- Persona (Japanese): the two lines above were changed on purpose; everything else in the prompt is the old text.
+- Persona (Japanese): the three changes above were made on purpose; everything else in the prompt is the old text.
 - Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
 - Discord: `stay`, `voiceChannelId`, `channelWindowMinutes` and `leaveAfterMs` are the character's settings now (which call to join, when to answer in a channel). `discord.voice = false` replaces `--no-join`.
 - Discord: a channel message that was only the bot's mention arrives as empty text with `mentioned: true` (the old app turned it into a Japanese note; the character does that now).
