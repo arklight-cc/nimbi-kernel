@@ -34,7 +34,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
   - Not yet: the window and permissions per connection (step 8), `restart`/`shutdown` (need the distribution's supervisor).
 - 2026-11-24: **split into one repository per module** (§6), so a module can be forked alone. Sources copied from nimbi-kernel 3b8c559 without their history.
   - The kernel is a single package at the root of `nimbi-kernel` (version 0.1.0). It exports `z` (zod); modules use it so there is one copy.
-  - Modules use the kernel through `link:../nimbi-kernel`. Module CI checks out the kernel with the org secret `NIMBI_READ_TOKEN`; **not set yet, so module CI fails until it is** (see Open).
+  - Modules use the kernel through `link:../nimbi-kernel`. Module CI checks out the kernel with the repository secret `NIMBI_READ_TOKEN` (read-only, `nimbi-kernel` only), set by the owner on stt, tts, llm and embed. CI passes on all eight repositories. A new module that uses the kernel needs the same secret.
   - `audio-in`: the segmenter now takes 16 kHz mono (`push(mono, now)`); the Discord conversion moved to `nimbi-discord`.
   - `audio-out`: only the mixer; the Opus send stream moved to `nimbi-discord` and takes any `FrameSource`.
   - `embed`: no longer depends on tts. `pnpm embed:setup` measures search time only; measuring the delay to speech synthesis too (pass `tts` to `chooseDevice`) moves to nimbi-desktop.
@@ -56,7 +56,6 @@ Porting order is `docs/DESIGN.md` §9. Next is step 4: the Discord module (`voic
 
 ## Open
 
-- **Module CI needs the org secret `NIMBI_READ_TOKEN`**: a read-only token for the arklight-cc nimbi repositories (fine-grained, Contents: read). The owner creates it and sets it on GitHub; never paste it into chat.
 - License (not chosen yet; the owner decides before going public).
 - npm org `@arklight` is free as of 2026-11-24 and not yet reserved.
 - The GitHub org domain verification for arklight.cc is not done yet.
