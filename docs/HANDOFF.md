@@ -71,6 +71,9 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - 2026-11-24: **speaking first in a call is in the brain** (`InitiativeModule`, `[initiative]`). After each reply a timer by the header's wait; then a judge (the persona's `speak-judge.md`) scores the moment and the score is the chance; not now means looking again when the silence has doubled. No chasing after an unanswered first line (and longer waits), a minimum gap, nothing after the owner's goodbye, in an empty call or while they type, and the "thin answers" note. How she speaks first (the weighted styles) and the judge's texts are in the persona (`[initiative]`); goodbyes and set phrases in the language pack (`[phrases]`). The talk service gained `addProactiveContext` and `lines`; `brain.heard` says whether it came by voice or text. Compared with the old code (styles, goodbyes, content after set phrases, the judge's request and score): the talk comparison is now 1421 checks, 0 differences.
   - Not yet: speaking first by DM (it decides from memory: closeness, open topics, the last talk), greeting on join (with presence), topic candidates (with memory).
 
+- 2026-11-24: **presence is in the brain** (`PresenceModule`, `[presence]`; `presence` service with `joinOwner` and `leave`; `join`, `leave`, `greet`, `end` commands; `brain.call-ended` event for memory). Called in (`stay = "called"`), she joins the owner's call, says a word, follows them to another call, and joins again after a restart only if she was in that call (a marker in her data folder). Staying (`stay = "always"`), she joins `voiceChannelId` at start. She greets the owner joining her call (at once or after a while; not if they speak first). After a possible goodbye the reply is told for two turns to write bye if it is one (the note is in the persona, `[presence] byeNote`); a bye makes her leave 1.5 s later. The owner gone for `endCallAfterLeaveSeconds` ends the call (and she leaves when called in). Removed by someone: cleaned up and the call ends. Compared with the old code (goodbye note, goodbye count): the talk comparison is 1437 checks, 0 differences.
+  - Invitations by text (the `join` in a DM reply's header) come with the text conversation, which calls `presence.joinOwner`.
+
 ### Changes from the old bot to check in the parity run (§9 step 6)
 
 - `[llm]` no longer holds `historyChars`/`historyDropChars` (dialogue settings; they move to nimbi-desktop).
@@ -84,6 +87,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 - Voice logs are English.
 - `vol`: English; shows the loudness of the last utterance whatever it was, and no longer counts the short sounds it dropped.
 - The note that the owner laughed while saying something now goes with every reply; the old bot added it only when memory recall was on.
+- Presence settings moved: `discord.stay` and `discord.voiceChannelId` (already the character's) are `[presence]`, as are `greetOnJoin`, `greetNowChance`, `greetDelaySec` (were `[proactive]`) and `endCallAfterLeaveSeconds` (was `[memory]`). Rejoining after a restart needs only the marker (the old bot also needed an open conversation-log session; the log comes with memory). `end` forgets the conversation even when no session was open.
 - Not ported yet: the `say`, `talk`, `jitter`, `move`, `voice` and `claude` commands, other speakers' names (`speakerNames`), saving what was said to the conversation log (with memory).
 - Discord: slash commands are generated from the commands, each with one text option `args` (`/say args:hello` instead of `/say text:hello`); the owner gets `observe talk control memory` (no `admin`) unless `discord.ownerPermissions` says otherwise.
 - Discord: `stay`, `voiceChannelId`, `channelWindowMinutes` and `leaveAfterMs` are the character's settings now (which call to join, when to answer in a channel). `discord.voice = false` replaces `--no-join`.
@@ -95,7 +99,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - When closeness (the relationship part of memory) is ported: take "話し相手は「…」" (the partner line) out of the persona prompt and say who is talking in the relationship block instead, with their closeness. Until then the partner line stays (only the owner is heard and read, so it is still true). Decided with the owner 2026-11-24.
 
-- Step 5 goes on with presence (joining, greeting, goodbye), answering text (DMs and channels), memory, and then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
+- Step 5 goes on with answering text (DMs and channels, with invitations to calls), memory, and then speaking first by DM, then nimbi-desktop assembles everything for a headless run without voice.
 
 Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; nimbi-desktop only assembles. The real Discord run happens with the owner, at the latest in step 6.
 
