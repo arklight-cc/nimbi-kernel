@@ -23,7 +23,7 @@ nimbi-kernel: the kernel and drivers of nimbi, a base for AI characters (design:
 
 ## Next
 
-Porting order is `docs/DESIGN.md` §9, step 2 (drivers). Done: audio-in, audio-out, llm. Left: tts, stt, embed. Copy with their tests, renamed to `@arklight/nimbi-…`, each module with its own config schema, removing private information while copying.
+Porting order is `docs/DESIGN.md` §9, step 2 (drivers). Done: audio-in, audio-out, llm, tts (VOICEVOX-compatible engines, jitter, adapters; its `tts:check` CLI is not ported yet because its sample sentences are language-specific). Left: stt, embed. Copy with their tests, renamed to `@arklight/nimbi-…`, each module with its own config schema, removing private information while copying.
 
 ## Open
 
