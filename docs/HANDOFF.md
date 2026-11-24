@@ -126,7 +126,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 ## Next
 
 - **Step 5 is done.** The measuring tools go with step 6, which is the measuring: the memory eval sets (`memory:eval`, `memory:long`, `memory:midterm`, `memory:review`, `memory:years`, `memory:history`, `memory:topics`, `memory:diary`, `memory:length`, `memory:feeling`, `memory:relation`), `dialogue:through`, `dialogue:proactive`, `tts:check`, `stt:bench`, `embed:bench`. They need Japanese material, so they go with the brain (its eval sets, §6) or the language pack.
-- `config set` is not made: whether it should write `config/local.toml` (its comments would be lost) is for the owner to decide; for now change the file and `restart`.
+- `config set` is not made (decided with the owner 2026-11-24): the config is changed in the files, then `restart`. `config get` only shows it.
 - Step 6: a config for the whole Japanese set under `nimbi run`, in a folder of its own, without joining voice; then the real run with the owner (the bot token is shared with the old bot).
 
 Porting order is `docs/DESIGN.md` §9. Next is step 5: the character into `nimbi-brain` (one repository; each behaviour its own module inside, §4), every LLM instruction into `nimbi-persona-default` (Japanese first), word material into `nimbi-lang-ja`; `nimbi run` loads them from a config, and nimbi-desktop (the GUI) comes last. The real Discord run happens with the owner, at the latest in step 6.
