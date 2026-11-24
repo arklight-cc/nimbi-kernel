@@ -181,8 +181,9 @@ export interface LlmService {
 
 export interface EmbedService {
   /**
-   * The model's name, with its weights once loaded (e.g. "bge-m3@q8"): stored vectors are only comparable
-   * within one. Read it after an embed() call has resolved; before that it may lack the weights.
+   * The model's name, with its weights and how it embeds once loaded (e.g. "bge-m3@q8/single": one text at a
+   * time): stored vectors are only comparable within one. Read it after an embed() call has resolved; before that
+   * it may lack the weights.
    */
   readonly model: string;
   /** query: what was said (the searching side). doc: what is stored. Vectors have length 1. */
