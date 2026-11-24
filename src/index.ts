@@ -1,4 +1,5 @@
 export * from './bus.ts';
+export * from './child.ts';
 export * from './commands.ts';
 export * from './config.ts';
 export type * from './contracts.ts';

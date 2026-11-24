@@ -5,4 +5,5 @@ import { register } from 'tsx/esm/api';
 
 register();
 const { main } = await import('../src/cli.ts');
-process.exitCode = await main(process.argv.slice(2));
+// exit once done: a module that failed to start may leave a handle open
+process.exit(await main(process.argv.slice(2)));
