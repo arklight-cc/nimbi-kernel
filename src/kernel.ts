@@ -40,7 +40,9 @@ export interface ModuleContext {
 export const kernelConfigSchema = z.object({
   /** Shown in the prompt (`nimbi@<name>:~$`). Not the PC name, so it can be shown on stream. */
   name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/, 'letters, digits and -, up to 32').default('nimbi'),
-  /** Module names to load, in any order (the kernel orders them). */
+  /** Packages that offer modules (`nimbiModules`): package names, or paths from the config folder. Used by runHeadless. */
+  packages: z.array(z.string()).default([]),
+  /** Module names to load, in any order (the kernel orders them). Empty: every module the packages offer. */
   modules: z.array(z.string()).default([]),
 });
 export type KernelConfig = z.output<typeof kernelConfigSchema>;

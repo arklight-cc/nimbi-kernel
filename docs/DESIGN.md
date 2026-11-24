@@ -13,7 +13,7 @@ A base for AI characters to live in. Split like an operating system:
 | Repository | OS analogy | Contents |
 |---|---|---|
 | **nimbi-kernel** | kernel + drivers | the API window, permissions, module loading and wiring, and drivers that talk to the outside world (Discord, speech recognition, speech synthesis, LLM, embeddings, search browser) |
-| **nimbi-desktop** | distribution (like Ubuntu) | the character (dialogue, memory, persona, proactive speech, closeness), default settings, the Electron GUI, and a headless entry point |
+| **nimbi-desktop** | distribution (like Ubuntu) | which modules and the default settings, and the Electron GUI. The character is `nimbi-brain` and the persona (§4); running headless needs only the kernel's `nimbi run` and a config (§2.1) |
 
 - The kernel alone does not talk. It runs together with a distribution.
 - Others can build their own characters and GUIs on the kernel without nimbi-desktop.
@@ -72,13 +72,13 @@ flowchart LR
 - **The GUI (Electron) is a separate process** that connects through the window. Closing or crashing the GUI does not end a call.
 - The core never runs inside Electron. Native modules (speech recognition, SQLite) are built for Node, and rebuilding them for Electron is fragile.
 
-### 2.1 How nimbi-desktop starts
+### 2.1 How the core starts
 
 | Entry | Use | Behaviour |
 |---|---|---|
 | GUI | normal PC | Electron starts and launches the core (plain Node) as a child process, then connects |
 | GUI, remote | GUI on another PC | No local core. Connects to a given address with a token |
-| headless | server | No Electron. Starts the core with Node only |
+| headless | server, trials | No Electron, no nimbi-desktop: `nimbi run` (the kernel's command line) in a folder with `config/` (and `.env` for secrets). `[kernel] packages` names the module packages (package names, or paths from the config folder), each offering its modules as `nimbiModules`; `[kernel] modules` picks some (empty: all). Typed lines are commands (§5.4); `exit` stops |
 
 ---
 
@@ -248,7 +248,7 @@ including other people's repositories.
 | `nimbi-persona-default` | the default persona: character text and every LLM instruction, in English and Japanese (§4.1) |
 | `nimbi-lang-en`, `nimbi-lang-ja` | language packs: word material only (§8.1) |
 | `nimbi-browser` | the search browser; made in step 9 |
-| `nimbi-desktop` | the distribution, like Ubuntu: which modules, default config, the headless entry and the Electron GUI. No behaviour of its own. It gathers every module and runs their tests together |
+| `nimbi-desktop` | the distribution, like Ubuntu: which modules, default config and the Electron GUI. No behaviour of its own. It gathers every module and runs their tests together. Made last (§9 step 10); until then `nimbi run` with a config does the same |
 
 - Each repository is one package at its root (`@arklight/nimbi-<name>`), with its own tests, CI and the private-information check.
 - During development, repositories sit side by side and use the kernel from `../nimbi-kernel` (`link:`). Published versions will come from npm with a kernel version range.
@@ -321,7 +321,7 @@ Reach parity with the old bot step by step. Tests pass at every step.
 2. **Drivers:** stt, tts, llm, embed, audio-in, audio-out (mostly unchanged, renamed), with their tests. (Afterwards split into one repository each, §6.)
 3. **Kernel:** module loading, bus, config, logging, commands.
 4. **Discord driver:** voice and text cut out of the old app. Smart Turn too.
-5. **Character into nimbi-brain:** dialogue, mood, initiative, barge-in, presence, memory, with every instruction moved into `nimbi-persona-default` (Japanese first) and word material into `nimbi-lang-ja`. nimbi-desktop assembles them.
+5. **Character into nimbi-brain:** dialogue, mood, initiative, barge-in, presence, memory, with every instruction moved into `nimbi-persona-default` (Japanese first) and word material into `nimbi-lang-ja`. The kernel's `nimbi run` loads them from a config (§2.1).
 6. **Run headless and confirm parity** with the Japanese pack: eval sets (memory 58/59 and others) and trial runs in a separate folder without joining voice. Voice tests only after asking the owner.
 7. **English pack and English persona** (§8.2), measured with English eval sets.
 8. **Window and permissions.**
