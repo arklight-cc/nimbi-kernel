@@ -127,6 +127,7 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 ## Next
 
 - **Step 5 is done.** The measuring tools go with step 6, which is the measuring: the memory eval sets (`memory:eval`, `memory:long`, `memory:midterm`, `memory:review`, `memory:years`, `memory:history`, `memory:topics`, `memory:diary`, `memory:length`, `memory:feeling`, `memory:relation`), `dialogue:through`, `dialogue:proactive`, `tts:check`, `stt:bench`, `embed:bench`. They need Japanese material, so they go with the brain (its eval sets, §6) or the language pack.
+- Commands keep the Linux rule for backslashes (decided with the owner 2026-11-24): outside quotes `\` escapes the next character, so Windows paths are written in quotes (`'C:\x\y'`) or with `/`.
 - `config set` is not made (decided with the owner 2026-11-24): the config is changed in the files, then `restart`. `config get` only shows it.
 - Step 6: a config for the whole Japanese set under `nimbi run`, in a folder of its own, without joining voice; then the real run with the owner (the bot token is shared with the old bot).
 
