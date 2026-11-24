@@ -30,6 +30,8 @@ export type VoiceLeaveReason = 'asked' | 'removed';
 export interface VoiceEvents {
   /** The owner's voice, 16 kHz mono in -1..1, one packet (about 20 ms) at a time. at: performance.now(). */
   'voice.audio': { samples: Float32Array; at: number };
+  /** Someone else's voice in the call, the same format, with who it is (their id and the name shown now). */
+  'voice.other': { userId: string; name: string; samples: Float32Array; at: number };
   /** Joined a call, or came back after a reconnect (rejoin: true). */
   'voice.joined': { channelId: string; rejoin: boolean };
   'voice.left': { channelId: string; reason: VoiceLeaveReason };
@@ -233,7 +235,12 @@ export interface HearingService {
   accurate(id: number): Promise<SttOutcome>;
   /** Loudness floors (dB); can change while running. */
   readonly levels: { minVolumeDb: number; quietMinDb: number };
+  /** Others in the call who are in the middle of an utterance now (ids). */
+  readonly othersSpeaking: readonly string[];
 }
+
+/** Someone else's finished utterance, written down (quick transcript only). */
+export type HeardOther = { userId: string; name: string; text: string; durationMs: number; voicedMs: number; avgDb: number; peakDb: number; tags: { emotion?: string; event?: string } | null };
 
 export interface HearingEvents {
   /** An utterance started. at: performance.now(). */
@@ -254,6 +261,10 @@ export interface HearingEvents {
   'hear.end': HeardUtterance;
   /** Recognition failed for an utterance. */
   'hear.failed': { id: number; message: string; durationMs: number };
+  /** Someone else in the call started an utterance. */
+  'hear.other-start': { userId: string; name: string; at: number };
+  /** Someone else in the call finished an utterance, written down. */
+  'hear.other': HeardOther;
 }
 
 // ---------- speech: saying sentences aloud (the mouth) ----------
