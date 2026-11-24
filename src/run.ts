@@ -75,9 +75,25 @@ export type RunOptions = {
 /** The terminal is the owner on this PC: every permission. */
 const TERMINAL: Session = { permissions: new Set(['observe', 'talk', 'control', 'memory', 'admin']) };
 
+
+/** Config keys whose values are never shown (they should be in .env anyway). */
+const SECRET = /token|secret|password|passwd|apikey|api_key|credential/i;
+
+/** Every value in a config as path = value lines, secrets hidden. */
+export function configLines(config: Plain, prefix = ''): string[] {
+  const lines: string[] = [];
+  for (const [k, v] of Object.entries(config)) {
+    const path = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) lines.push(...configLines(v as Plain, path));
+    else lines.push(`${path} = ${SECRET.test(k) ? '(hidden)' : JSON.stringify(v)}`);
+  }
+  return lines;
+}
+
 /**
- * Starts the kernel with the config's modules, prints the log, and runs typed lines as commands until `exit`,
- * the end of input, or Ctrl+C with no command running (Ctrl+C during one stops only that command).
+ * Starts the kernel with the config's modules, prints the log, and runs typed lines as commands until `exit`
+ * (or `shutdown`), the end of input, or Ctrl+C with no command running (Ctrl+C during one stops only that
+ * command). `restart` stops every module, reads the config again and starts them again.
  * Resolves once everything has stopped.
  */
 export async function runHeadless(o: RunOptions): Promise<void> {
@@ -89,15 +105,62 @@ export async function runHeadless(o: RunOptions): Promise<void> {
   // secrets (tokens, keys) come from .env in the run folder; never printed
   const envFile = join(runDir, '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
-  const config = loadConfigFiles(configDir);
   const logs = new LogHub();
   const offLog = logs.subscribe((r) => write(formatLog(r)));
-  const kernel = new Kernel({ config, dataRoot, logs });
-  kernel.add(...(await modulesFromConfig(config, { configDir, runDir })));
-  await kernel.start();
+  /** What to do once the command running now returns. */
+  let after: 'restart' | 'shutdown' | null = null;
+
+  const boot = async (): Promise<Kernel> => {
+    const config = loadConfigFiles(configDir);
+    const k = new Kernel({ config, dataRoot, logs });
+    k.commands.register(
+      {
+        name: 'restart',
+        summary: 'stop every module, read the config again and start them again',
+        permission: 'admin',
+        run: ({ out: say }) => {
+          after = 'restart';
+          say('restarting');
+        },
+      },
+      'run',
+    );
+    k.commands.register(
+      {
+        name: 'shutdown',
+        summary: 'stop everything (the same as exit)',
+        permission: 'admin',
+        run: () => {
+          after = 'shutdown';
+        },
+      },
+      'run',
+    );
+    k.commands.register(
+      {
+        name: 'config',
+        usage: 'config get [<path>]',
+        summary: 'show the config in use (default.toml with local.toml on top; secrets hidden)',
+        description: 'A path shows one section or value, e.g. `config get talk` or `config get kernel.modules`. Changes are made in the files, then `restart`.',
+        permission: 'admin',
+        run: ({ args, out: say }) => {
+          const [sub, path = ''] = args;
+          if (sub !== 'get') throw new Error('wants get (config get [<path>]); change the files, then restart');
+          const lines = configLines(config).filter((l) => !path || l.startsWith(`${path} =`) || l.startsWith(`${path}.`));
+          if (!lines.length) throw new Error(`nothing at "${path}"`);
+          for (const l of lines) say(l);
+        },
+      },
+      'run',
+    );
+    k.add(...(await modulesFromConfig(config, { configDir, runDir })));
+    await k.start();
+    return k;
+  };
+  let kernel = await boot();
 
   // the terminal holds admin, so it ends in # as on Linux
-  const prompt = promptFor('nimbi', kernel.config.name, TERMINAL);
+  const promptNow = () => promptFor('nimbi', kernel.config.name, TERMINAL);
   const input = o.input ?? process.stdin;
   // Tab completes command names (the up and down arrows recall history: readline's own)
   const completer = (line: string): [string[], string] => {
@@ -106,7 +169,7 @@ export async function runHeadless(o: RunOptions): Promise<void> {
     const names = [...kernel.commands.list().map((c) => c.name), 'exit'].sort();
     return [names.filter((n) => n.startsWith(word)), word];
   };
-  const rl: Interface = createInterface({ input, output: out, prompt, completer, terminal: (input as { isTTY?: boolean }).isTTY === true });
+  const rl: Interface = createInterface({ input, output: out, prompt: promptNow(), completer, terminal: (input as { isTTY?: boolean }).isTTY === true });
   let running: AbortController | null = null;
   let closing = false;
   /** The input ended (no more prompts; the readline is closed). */
@@ -148,6 +211,25 @@ export async function runHeadless(o: RunOptions): Promise<void> {
           await kernel.commands.exec(line, TERMINAL, { out: write, err: (l) => write(l), signal: running.signal });
           running = null;
         }
+        const then = after;
+        after = null;
+        if (then === 'shutdown') {
+          await finish();
+          break;
+        }
+        if (then === 'restart') {
+          await kernel.stop();
+          try {
+            kernel = await boot();
+            rl.setPrompt(promptNow());
+            write('restarted');
+          } catch (e) {
+            // the old kernel is stopped already: nothing is left to run
+            write(`cannot start again: ${e instanceof Error ? e.message : String(e)}`);
+            await finish();
+            break;
+          }
+        }
         ask();
       }
       busy = false;
@@ -157,7 +239,7 @@ export async function runHeadless(o: RunOptions): Promise<void> {
       void next();
     });
   });
-  write(`${prompt.trim().replace(/[$#]$/, '')} ready: type help for the commands, exit to stop`);
+  write(`${promptNow().trim().replace(/[$#]$/, '')} ready: type help for the commands, exit to stop`);
   ask();
   const stopOn = () => rl.emit('SIGINT');
   process.on('SIGTERM', stopOn);

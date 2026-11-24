@@ -78,4 +78,25 @@ describe('running headless', () => {
     await done;
     expect(text).not.toContain('hi nobody');
   });
+
+  it('config get shows the config with secrets hidden; restart reads it again; shutdown stops', async () => {
+    const f = folder('[kernel]\npackages = ["../../pkg"]\n\n[greeter]\nwho = "you"\napiKey = "abc"\n');
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let text = '';
+    output.on('data', (c: Buffer) => (text += c.toString()));
+    const done = runHeadless({ runDir: f.run, input, output });
+    input.write('config get greeter\n');
+    while (!text.includes('greeter.who')) await new Promise((r) => setImmediate(r));
+    writeFileSync(join(f.run, 'config', 'local.toml'), '[greeter]\nwho = "me"\n');
+    input.write('restart\nhello\nshutdown\nhello\n');
+    await done;
+    expect(text).toContain('greeter.who = "you"');
+    expect(text).toContain('greeter.apiKey = (hidden)');
+    expect(text).not.toContain('abc');
+    expect(text).toContain('restarted');
+    expect(text).toContain('hi me');
+    expect(text.match(/hi me/g)).toHaveLength(1); // nothing after shutdown
+    expect(text.trimEnd().endsWith('stopped')).toBe(true);
+  });
 });
