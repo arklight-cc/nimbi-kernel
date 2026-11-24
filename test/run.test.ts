@@ -60,6 +60,7 @@ describe('running headless', () => {
     await done;
     expect(text).toContain('greeter is up');
     expect(text).toContain('nimbi@trial:~ ready');
+    expect(text).toContain('nimbi@trial:~# '); // the terminal holds admin
     expect(text).toContain('hi you');
     expect(text).toMatch(/running\s+greeter {2}\(greet\)/);
     expect(text).toMatch(/nope: command not found/);

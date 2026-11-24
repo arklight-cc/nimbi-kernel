@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import type { Session } from './commands.ts';
+import { promptFor, type Session } from './commands.ts';
 import { loadConfigFiles, parseSection, type Plain } from './config.ts';
 import { Kernel, kernelConfigSchema, modulesFromCatalog, type ModuleCatalog, type NimbiModule } from './kernel.ts';
 import { formatLog, LogHub } from './log.ts';
@@ -96,9 +96,17 @@ export async function runHeadless(o: RunOptions): Promise<void> {
   kernel.add(...(await modulesFromConfig(config, { configDir, runDir })));
   await kernel.start();
 
-  const prompt = `nimbi@${kernel.config.name}:~$ `;
+  // the terminal holds admin, so it ends in # as on Linux
+  const prompt = promptFor('nimbi', kernel.config.name, TERMINAL);
   const input = o.input ?? process.stdin;
-  const rl: Interface = createInterface({ input, output: out, prompt, terminal: (input as { isTTY?: boolean }).isTTY === true });
+  // Tab completes command names (the up and down arrows recall history: readline's own)
+  const completer = (line: string): [string[], string] => {
+    if (/\s/.test(line.trimStart())) return [[], line];
+    const word = line.trimStart();
+    const names = [...kernel.commands.list().map((c) => c.name), 'exit'].sort();
+    return [names.filter((n) => n.startsWith(word)), word];
+  };
+  const rl: Interface = createInterface({ input, output: out, prompt, completer, terminal: (input as { isTTY?: boolean }).isTTY === true });
   let running: AbortController | null = null;
   let closing = false;
   /** The input ended (no more prompts; the readline is closed). */
@@ -149,7 +157,7 @@ export async function runHeadless(o: RunOptions): Promise<void> {
       void next();
     });
   });
-  write(`${prompt.trim().replace(/\$$/, '')} ready: type help for the commands, exit to stop`);
+  write(`${prompt.trim().replace(/[$#]$/, '')} ready: type help for the commands, exit to stop`);
   ask();
   const stopOn = () => rl.emit('SIGINT');
   process.on('SIGTERM', stopOn);
