@@ -41,14 +41,18 @@ export interface VoiceEvents {
 
 // ---------- text: messages (Discord DMs and channels, or another place) ----------
 
+/** A direct message with someone (userId; absent: the owner), or a channel of the server. */
 export type TextPlace =
-  | { kind: 'dm' }
+  | { kind: 'dm'; userId?: string }
   | { kind: 'channel'; channelId: string; name: string };
+
+/** Who wrote: an id stable across names, the name shown now, and whether it is the owner. */
+export type TextAuthor = { id: string; name: string; owner: boolean };
 
 export interface TextService {
   /** Longest text one send takes; longer text is cut. */
   readonly maxLength: number;
-  /** Sends to a place. { kind: 'dm' } is a direct message to the owner. */
+  /** Sends to a place. { kind: 'dm' } is a direct message to the owner; with userId, to that person. */
   send(place: TextPlace, text: string): Promise<void>;
   /** Shows "typing..." in a place for a few seconds. */
   typing(place: TextPlace): Promise<void>;
@@ -58,12 +62,13 @@ export interface TextService {
 
 export interface TextEvents {
   /**
-   * A message from the owner. In a channel, mentioned says whether it named this bot (the name is
-   * already removed from text; a message that was only the name has empty text).
+   * A message from someone the driver lets through (the owner, or another person where it allows them). In a
+   * channel, mentioned says whether it named this bot (the name is already removed from text; a message that
+   * was only the name has empty text). A DM from another person has their userId in place.
    */
-  'text.message': { id: string; place: TextPlace; text: string; mentioned: boolean };
-  /** The owner started typing. */
-  'text.typing': { place: TextPlace };
+  'text.message': { id: string; place: TextPlace; text: string; mentioned: boolean; from: TextAuthor };
+  /** Someone started typing. */
+  'text.typing': { place: TextPlace; from: TextAuthor };
 }
 
 // ---------- turn: end-of-turn detection ----------
