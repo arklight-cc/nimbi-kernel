@@ -18,6 +18,8 @@ export interface VoiceService {
   readonly channelId: string | null;
   /** The call the owner is in (as far as the driver knows), or null. */
   ownerChannel(): string | null;
+  /** The calls people are in now (not bots, not this one), with who is there. */
+  calls(): VoiceCall[];
   /** Joins a call (moving from the current one). Resolves false when it did not join (voice turned off, failed). */
   join(channelId: string): Promise<boolean>;
   leave(): void;
@@ -26,6 +28,9 @@ export interface VoiceService {
 }
 
 export type VoiceLeaveReason = 'asked' | 'removed';
+
+/** A call with people in it: its id and name, and who is there (id, name shown now, whether the owner). */
+export type VoiceCall = { channelId: string; name: string; people: { id: string; name: string; owner: boolean }[] };
 
 export interface VoiceEvents {
   /** The owner's voice, 16 kHz mono in -1..1, one packet (about 20 ms) at a time. at: performance.now(). */
@@ -54,8 +59,8 @@ export type TextAuthor = { id: string; name: string; owner: boolean };
 export interface TextService {
   /** Longest text one send takes; longer text is cut. */
   readonly maxLength: number;
-  /** Sends to a place. { kind: 'dm' } is a direct message to the owner; with userId, to that person. */
-  send(place: TextPlace, text: string): Promise<void>;
+  /** Sends to a place. { kind: 'dm' } is a direct message to the owner; with userId, to that person. mention: a user id named first (in a channel). */
+  send(place: TextPlace, text: string, o?: { mention?: string }): Promise<void>;
   /** Shows "typing..." in a place for a few seconds. */
   typing(place: TextPlace): Promise<void>;
   /** Reacts to a message with an emoji. */
