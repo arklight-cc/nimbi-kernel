@@ -237,7 +237,16 @@ export interface HearingService {
   readonly levels: { minVolumeDb: number; quietMinDb: number };
   /** Others in the call who are in the middle of an utterance now (ids). */
   readonly othersSpeaking: readonly string[];
+  /** How busy the call sounds now (sound only). */
+  room(): RoomSound;
 }
+
+/**
+ * The sense of the room from sound only. talking: in the middle of an utterance now (the owner too); speakers:
+ * spoke in the last minute; busy and overlap: how much of about the last half minute someone talked, and two or
+ * more at once (0 to 1); loudDb: how loud the voices are (fast up, slow down; -100 when quiet long).
+ */
+export type RoomSound = { talking: number; speakers: number; busy: number; overlap: number; loudDb: number };
 
 /** Someone else's finished utterance, written down (quick transcript only). */
 export type HeardOther = { userId: string; name: string; text: string; durationMs: number; voicedMs: number; avgDb: number; peakDb: number; tags: { emotion?: string; event?: string } | null };
