@@ -277,7 +277,7 @@ export interface HearingEvents {
   'hear.failed': { id: number; message: string; durationMs: number };
   /** Someone else in the call started an utterance. */
   'hear.other-start': { userId: string; name: string; at: number };
-  /** Someone else in the call finished an utterance, written down. */
+  /** Someone else in the call finished an utterance, written down (text may be empty when it was only a sound, such as a cough). */
   'hear.other': HeardOther;
 }
 
