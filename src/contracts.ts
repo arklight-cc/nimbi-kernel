@@ -78,6 +78,16 @@ export interface TextEvents {
   'text.typing': { place: TextPlace; from: TextAuthor };
 }
 
+// ---------- status: how she shows up to others (Discord's online / idle mark, or another place's) ----------
+
+/** online: here. idle: away (Discord shows a moon). dnd: busy. */
+export type StatusKind = 'online' | 'idle' | 'dnd';
+
+export interface StatusService {
+  readonly current: StatusKind;
+  set(status: StatusKind): void;
+}
+
 // ---------- turn: end-of-turn detection ----------
 
 export interface TurnService {
