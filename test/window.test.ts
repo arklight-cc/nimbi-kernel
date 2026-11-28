@@ -105,6 +105,19 @@ describe('the window', () => {
     c.ws.close();
   });
 
+  it('sends how she is now when a connection starts following it', async () => {
+    const { w } = await boot();
+    kernel!.bus.emit('body.state', { state: 'asleep' });
+    kernel!.bus.emit('body.state', { state: 'drowsy' });
+    const c = await connect(w.port);
+    c.send({ type: 'hello', version: 1, token: BODY });
+    await c.until(() => c.got.some((m) => m.type === 'welcome'));
+    c.send({ type: 'subscribe', events: ['body.*'] });
+    await c.until(() => c.got.some((m) => m.type === 'event'));
+    expect(c.got.filter((m) => m.type === 'event')).toMatchObject([{ name: 'body.state', data: { state: 'drowsy' } }]); // the last only
+    c.ws.close();
+  });
+
   it('a token with observe only: events yes, other commands no', async () => {
     const { w } = await boot();
     const c = await connect(w.port);

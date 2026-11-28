@@ -7,9 +7,9 @@
  *     interface NimbiEvents { 'stt.heard': { text: string } }
  *   }
  */
-import type { HearingEvents, SpeechEvents, TextEvents, VoiceEvents } from './contracts.ts';
+import type { BodyEvents, HearingEvents, SpeechEvents, TextEvents, VoiceEvents } from './contracts.ts';
 
-export interface NimbiEvents extends VoiceEvents, TextEvents, HearingEvents, SpeechEvents {
+export interface NimbiEvents extends VoiceEvents, TextEvents, HearingEvents, SpeechEvents, BodyEvents {
   'module.started': { id: string };
   'module.stopped': { id: string };
   /** Every module has started (modules that act on the whole set, like Discord slash commands, wait for this). */

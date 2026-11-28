@@ -365,3 +365,18 @@ export interface SpeechService {
   /** Stops now and drops everything. */
   clear(): void;
 }
+
+// ---------- body: what a character tells a body on screen (docs/PROTOCOL.md) ----------
+
+/** How she is, for a body: awake, drowsy (dozing, just woken), asleep, or away (in bed, not there). */
+export type BodyState = 'awake' | 'drowsy' | 'asleep' | 'away';
+
+/**
+ * What any character tells a body, whatever makes the character. With speech.level (the mouth) and the
+ * hearing events (listening), this is all a body needs; how each looks is the body's own settings.
+ */
+export interface BodyEvents {
+  /** The feeling she shows now: one of the character's own words (its persona's moods), as she says it. */
+  'body.feeling': { feeling: string };
+  'body.state': { state: BodyState };
+}

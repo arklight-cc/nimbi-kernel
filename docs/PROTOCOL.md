@@ -72,15 +72,17 @@ Each event comes as
 catches up.
 
 The events and their data are the kernel's `src/contracts.ts` and each module's own (`declare module`).
-For a body, mostly:
+For a body, this is all it needs (kernel contracts, whatever character runs):
 
 | Event | Data |
 |---|---|
-| `speech.level` | `level`: how loud her voice is going out, 0 to 1, about every 60 ms while she speaks, 0 when she stops |
-| `brain.said` | what she said and where |
-| `brain.sleep` | `state`: awake, bed, asleep, groggy, dozing |
-| `hear.start`, `hear.end` | the owner started speaking, and what they said |
-| `voice.joined`, `voice.left` | she joined or left a call |
+| `speech.level` | `level`: how loud her voice is going out, 0 to 1: at a sound's first frame, then about every 60 ms, 0 when she stops |
+| `body.feeling` | `feeling`: the feeling she shows now, one of the character's own words (its persona's moods); the body's settings say how each looks |
+| `body.state` | `state`: `awake`, `drowsy` (dozing, just woken), `asleep`, or `away` (in bed, not there) |
+| `hear.start`, `hear.stop` | the owner started and stopped speaking (she is listening) |
+
+`body.state` and `body.feeling` are sticky: the last one is sent as soon as a connection starts following
+it, so a body that connects late shows how she is now (`[window] sticky`).
 
 ## Commands
 
