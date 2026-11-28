@@ -7,6 +7,7 @@ export * from './kernel.ts';
 export * from './log.ts';
 export * from './run.ts';
 export * from './services.ts';
+export * from './state.ts';
 /**
  * Modules write their config schemas with this zod, not their own copy: two copies of zod make
  * parseSection's types disagree.

@@ -253,3 +253,28 @@ describe('LogHub', () => {
     expect(r[0]!.scope).toBe('stt.worker');
   });
 });
+
+describe('state', () => {
+  it('each module keeps its own keys in state.db, kept over a restart; an old JSON file is taken over once', async () => {
+    const root = dataRoot();
+    const seen: unknown[] = [];
+    const a = fake('a', { onStart: (ctx) => void (ctx.state.set('n', { x: 1 }), seen.push(ctx.state.get('n'))) });
+    const b = fake('b', { onStart: (ctx) => void seen.push(ctx.state.get('n')) });
+    const k = new Kernel({ config: {}, dataRoot: root }).add(a, b);
+    await k.start();
+    await k.stop();
+    expect(seen).toEqual([{ x: 1 }, undefined]); // b does not see a's keys
+    expect(existsSync(join(root, 'state.db'))).toBe(true);
+    // a restart: still there; an old file next to it is taken over and renamed
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(join(root, 'old.json'), JSON.stringify([3, 4]));
+    const got: unknown[] = [];
+    const c = fake('a', { onStart: (ctx) => void got.push(ctx.state.get('n'), ctx.state.adopt('list', join(root, 'old.json')), ctx.state.adopt('list', join(root, 'old.json'))) });
+    const k2 = new Kernel({ config: {}, dataRoot: root }).add(c);
+    await k2.start();
+    await k2.stop();
+    expect(got).toEqual([{ x: 1 }, [3, 4], [3, 4]]);
+    expect(existsSync(join(root, 'old.json'))).toBe(false);
+    expect(existsSync(join(root, 'old.json.old'))).toBe(true);
+  });
+});

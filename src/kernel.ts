@@ -10,6 +10,7 @@ import { CommandRegistry, scopedCommands, type ModuleCommands } from './commands
 import { parseSection, type Plain } from './config.ts';
 import { formatLog, LogHub, type Logger } from './log.ts';
 import { scopedServices, ServiceRegistry, type ModuleServices } from './services.ts';
+import { StateStore, type KeptState } from './state.ts';
 
 export interface NimbiModule {
   /** e.g. "driver.stt", "character.default". */
@@ -35,6 +36,8 @@ export interface ModuleContext {
   log: Logger;
   /** A folder only this module writes to. It exists when start is called. */
   dataDir: string;
+  /** What it keeps between runs that is not memory (state.db, its own keys only). */
+  state: KeptState;
 }
 
 export const kernelConfigSchema = z.object({
@@ -119,6 +122,8 @@ export class Kernel {
   private readonly states = new Map<string, ModuleState>();
   private readonly buses = new Map<string, ScopedBus>();
   private started: NimbiModule[] = [];
+  /** state.db, opened at start (2026-11-28). */
+  private stateStore: StateStore | null = null;
 
   constructor(private readonly opts: KernelOptions) {
     this.config = parseSection(kernelConfigSchema, opts.config.kernel, 'kernel');
@@ -142,6 +147,8 @@ export class Kernel {
   async start(): Promise<void> {
     const { order, missing } = orderModules(this.mods);
     for (const { id, service } of missing) this.log.warn(`${id} needs the service "${service}", which no module provides`);
+    this.stateStore ??= await StateStore.open(join(this.opts.dataRoot, 'state.db'));
+    const store = this.stateStore;
     for (const m of order) {
       this.states.set(m.id, 'starting');
       const dataDir = join(this.opts.dataRoot, m.id);
@@ -156,6 +163,7 @@ export class Kernel {
           commands: scopedCommands(this.commands, m.id),
           log: this.logs.logger(m.id),
           dataDir,
+          state: store.forModule(m.id),
         });
       } catch (err) {
         this.states.set(m.id, 'failed');
@@ -186,6 +194,13 @@ export class Kernel {
       this.cleanUp(m.id);
       this.bus.emit('module.stopped', { id: m.id });
     }
+    this.stateStore?.close();
+    this.stateStore = null;
+  }
+
+  /** What a module keeps in state.db (while started; for commands, tests and the GUI). */
+  stateOf(moduleId: string): KeptState | null {
+    return this.stateStore?.forModule(moduleId) ?? null;
   }
 
   status(): { id: string; state: ModuleState }[] {
