@@ -16,6 +16,7 @@ A base for AI characters to live in. Split like an operating system:
 | **nimbi-desktop** | distribution (like Ubuntu) | which modules and the default settings, and the Electron GUI. The character is `nimbi-brain` and the persona (§4); running headless needs only the kernel's `nimbi run` and a config (§2.1) |
 
 - The kernel alone does not talk. It runs together with a distribution.
+- **The body (the character's model on screen) is apart from the GUI** (2026-11-28, decided with the owner: more freedom). Each kind of body is its own repository and process (for example `nimbi-avatar-vrm`, `nimbi-avatar-live2d`), connected through the window (§5) with `observe` like any GUI: it gets what she says, her mood and moves, the sound level for the mouth, sleep and call state, and draws them in a window of its own or as a page for streaming software. Bodies can be swapped or left out, made by others, and run without the GUI; a body's own license (a model SDK's terms) stays in its repository.
 - Others can build their own characters and GUIs on the kernel without nimbi-desktop.
 - Brand: arklight. Package names: `@arklight/nimbi-…`.
 
