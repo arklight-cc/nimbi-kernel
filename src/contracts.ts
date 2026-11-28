@@ -281,7 +281,7 @@ export interface HearingEvents {
   /** The last hear.early no longer stands (the voice came back, or the utterance ended with more audio). */
   'hear.early-dropped': Record<string, never>;
   /** The utterance ended; its transcript follows in hear.end (or hear.failed). at: performance.now(). */
-  'hear.stop': { id: number; at: number };
+  'hear.stop': { id: number; at: number; voiceEndedAt?: number };
   'hear.end': HeardUtterance;
   /** Recognition failed for an utterance. */
   'hear.failed': { id: number; message: string; durationMs: number };
@@ -332,6 +332,9 @@ export interface SpeechTake {
   readonly held: boolean;
   /** performance.now() when its first sentence was queued; 0 before. */
   readonly firstAudioAt: number;
+  /** How long the first sentence took to synthesize (ms; 0 before), and when its first frame was sent out (0 before). */
+  readonly firstSynthMs?: number;
+  readonly firstSentAt?: number;
   /** Adds a sentence. Resolves once the next one may be added (it waits so synthesis stays only lookahead ahead). */
   add(line: SpeechLine): Promise<void>;
   /** Resolves when every added sentence has been queued, held or dropped (synthesis failed). */
