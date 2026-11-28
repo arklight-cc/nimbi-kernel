@@ -7,9 +7,9 @@
  *     interface NimbiEvents { 'stt.heard': { text: string } }
  *   }
  */
-import type { HearingEvents, TextEvents, VoiceEvents } from './contracts.ts';
+import type { HearingEvents, SpeechEvents, TextEvents, VoiceEvents } from './contracts.ts';
 
-export interface NimbiEvents extends VoiceEvents, TextEvents, HearingEvents {
+export interface NimbiEvents extends VoiceEvents, TextEvents, HearingEvents, SpeechEvents {
   'module.started': { id: string };
   'module.stopped': { id: string };
   /** Every module has started (modules that act on the whole set, like Discord slash commands, wait for this). */
@@ -19,8 +19,12 @@ export interface NimbiEvents extends VoiceEvents, TextEvents, HearingEvents {
 export type EventName = keyof NimbiEvents & string;
 export type Listener<K extends EventName> = (payload: NimbiEvents[K]) => void | Promise<void>;
 
+/** Gets every event (the window sends them on). */
+export type AnyListener = (event: string, payload: unknown) => void;
+
 export class EventBus {
   private readonly map = new Map<string, Set<(p: unknown) => void | Promise<void>>>();
+  private readonly any = new Set<AnyListener>();
 
   /** @param onError gets errors thrown (or rejected) by listeners; the emitter never sees them. */
   constructor(private readonly onError: (event: string, err: unknown) => void = () => {}) {}
@@ -36,8 +40,27 @@ export class EventBus {
     };
   }
 
+  /** Listens to every event, after its own listeners. Returns a function that removes it. */
+  onAny(fn: AnyListener): () => void {
+    this.any.add(fn);
+    return () => {
+      this.any.delete(fn);
+    };
+  }
+
   /** Calls the listeners now, in the order they were added. Does not wait for async listeners. */
   emit<K extends EventName>(event: K, payload: NimbiEvents[K]): void {
+    this.emitTo(event, payload);
+    for (const fn of [...this.any]) {
+      try {
+        fn(event, payload);
+      } catch (err) {
+        this.onError(event, err);
+      }
+    }
+  }
+
+  private emitTo(event: string, payload: unknown): void {
     const set = this.map.get(event);
     if (!set) return;
     for (const fn of [...set]) {
@@ -62,6 +85,12 @@ export class ScopedBus {
 
   on<K extends EventName>(event: K, fn: Listener<K>): () => void {
     const off = this.bus.on(event, fn);
+    this.offs.push(off);
+    return off;
+  }
+
+  onAny(fn: AnyListener): () => void {
+    const off = this.bus.onAny(fn);
     this.offs.push(off);
     return off;
   }

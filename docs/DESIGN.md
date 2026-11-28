@@ -212,7 +212,7 @@ The desktop GUI on the same PC gets a token with all permissions at launch.
 | core → GUI | `result` | the command's output and exit code |
 | core → GUI | `frame` | the search browser view, streamed only while someone watches |
 
-Types live in the kernel, documented in `docs/PROTOCOL.md` for GUIs written in other languages.
+Types live in the kernel (`src/window.ts`), documented in `docs/PROTOCOL.md` for GUIs written in other languages. Built 2026-11-28: version 1, `subscribe` to choose events (names, `prefix.*`, `*`), `command` / `output` / `result` / `cancel`; the search browser `frame` comes with step 9.
 
 ### 5.4 Commands (Linux-shell-like)
 

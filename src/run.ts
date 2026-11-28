@@ -16,6 +16,7 @@ import { promptFor, type Session } from './commands.ts';
 import { loadConfigFiles, parseSection, type Plain } from './config.ts';
 import { Kernel, kernelConfigSchema, modulesFromCatalog, type ModuleCatalog, type NimbiModule } from './kernel.ts';
 import { formatLog, LogHub } from './log.ts';
+import { WindowModule } from './window.ts';
 
 /** Where a package entry points: a path (from the config folder) or a package name (from the run folder). */
 export function resolvePackage(entry: string, o: { configDir: string; runDir: string }): string {
@@ -109,6 +110,8 @@ export async function runHeadless(o: RunOptions): Promise<void> {
   const offLog = logs.subscribe((r) => write(formatLog(r)));
   /** What to do once the command running now returns. */
   let after: 'restart' | 'shutdown' | null = null;
+  /** A restart or shutdown asked from elsewhere (the window): done at once, not after a typed line. */
+  let kick: (() => void) | null = null;
 
   const boot = async (): Promise<Kernel> => {
     const config = loadConfigFiles(configDir);
@@ -118,9 +121,10 @@ export async function runHeadless(o: RunOptions): Promise<void> {
         name: 'restart',
         summary: 'stop every module, read the config again and start them again',
         permission: 'admin',
-        run: ({ out: say }) => {
+        run: ({ out: say, session }) => {
           after = 'restart';
           say('restarting');
+          if (session !== TERMINAL) setTimeout(() => kick?.(), 100);
         },
       },
       'run',
@@ -130,8 +134,9 @@ export async function runHeadless(o: RunOptions): Promise<void> {
         name: 'shutdown',
         summary: 'stop everything (the same as exit)',
         permission: 'admin',
-        run: () => {
+        run: ({ session }) => {
           after = 'shutdown';
+          if (session !== TERMINAL) setTimeout(() => kick?.(), 100);
         },
       },
       'run',
@@ -154,6 +159,8 @@ export async function runHeadless(o: RunOptions): Promise<void> {
       'run',
     );
     k.add(...(await modulesFromConfig(config, { configDir, runDir })));
+    // the window, when the config turns it on (docs/PROTOCOL.md)
+    if ((config.window as { enabled?: unknown } | undefined)?.enabled === true) k.add(new WindowModule(k.config.name));
     await k.start();
     return k;
   };
@@ -200,8 +207,8 @@ export async function runHeadless(o: RunOptions): Promise<void> {
     const next = async () => {
       if (busy) return;
       busy = true;
-      while (lines.length && !closing) {
-        const line = lines.shift()!.trim();
+      while ((lines.length || after) && !closing) {
+        const line = (lines.shift() ?? '').trim();
         if (line === 'exit' || line === 'quit') {
           await finish();
           break;
@@ -238,6 +245,9 @@ export async function runHeadless(o: RunOptions): Promise<void> {
       lines.push(l);
       void next();
     });
+    kick = () => {
+      if (!busy && after) void next();
+    };
   });
   write(`${promptNow().trim().replace(/[$#]$/, '')} ready: type help for the commands, exit to stop`);
   ask();

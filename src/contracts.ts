@@ -345,6 +345,14 @@ export interface SpeechTake {
   cancel(): void;
 }
 
+export interface SpeechEvents {
+  /**
+   * How loud her voice is as it goes out, for a body's mouth: the RMS of the sound sent (0 to 1, after ducking),
+   * about every 60 ms while she speaks, and 0 once when she stops.
+   */
+  'speech.level': { level: number };
+}
+
 export interface SpeechService {
   /** Sound is playing. */
   readonly playing: boolean;
