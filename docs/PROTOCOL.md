@@ -44,6 +44,11 @@ env = "NIMBI_WINDOW_BODY"
 permissions = ["observe"]
 ```
 
+A launcher that starts the core (the desktop) makes its tokens for each run instead and passes them in the
+core's environment, never written anywhere: `NIMBI_LAUNCH_TOKENS` = JSON
+`[{ "name": "body", "token": "...", "permissions": ["observe"] }]`. With them the window is on even when the
+config does not turn it on.
+
 | Permission | Allows |
 |---|---|
 | `observe` | following events; commands that only show things |

@@ -89,6 +89,29 @@ export function eventJson(data: unknown): string {
 export const matches = (patterns: readonly string[], name: string) =>
   patterns.some((p) => p === '*' || p === name || (p.endsWith('.*') && name.startsWith(p.slice(0, -1))));
 
+/** The environment variable a launcher (the desktop) passes its tokens in: JSON [{ name, token, permissions }]. */
+export const LAUNCH_TOKENS_ENV = 'NIMBI_LAUNCH_TOKENS';
+
+/** The tokens a launcher passed (bad ones left out with a warning; values never logged). The window is on with them. */
+export function launchTokens(log?: Logger): { name: string; token: string; permissions: Permission[] }[] {
+  const raw = process.env[LAUNCH_TOKENS_ENV];
+  if (!raw) return [];
+  let list: unknown;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    log?.warn(`window: ${LAUNCH_TOKENS_ENV} is not JSON; left out`);
+    return [];
+  }
+  const out: { name: string; token: string; permissions: Permission[] }[] = [];
+  for (const t of Array.isArray(list) ? list : []) {
+    const ok = t && typeof t.name === 'string' && typeof t.token === 'string' && t.token.length >= 24 && Array.isArray(t.permissions) && t.permissions.every((p: unknown) => PERMISSIONS.includes(p as Permission));
+    if (ok) out.push({ name: t.name, token: t.token, permissions: t.permissions });
+    else log?.warn(`window: a launch token${t && typeof t.name === 'string' ? ` ("${t.name}")` : ''} is not { name, token (24+ characters), permissions }; left out`);
+  }
+  return out;
+}
+
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
 type Client = {
@@ -120,7 +143,8 @@ export class WindowModule implements NimbiModule {
   async start(ctx: ModuleContext): Promise<void> {
     const cfg = parseSection(windowConfigSchema, ctx.config, 'window');
     const log = ctx.log;
-    if (!cfg.enabled) return;
+    const launched = launchTokens(log);
+    if (!cfg.enabled && !launched.length) return;
     if (!LOOPBACK.has(cfg.host) && !cfg.remote) throw new Error(`window.host "${cfg.host}" is not this PC; set window.remote = true to allow it`);
     // tokens from .env; one missing or too short is left out (its value is never logged)
     const tokens: { name: string; hash: Buffer; permissions: Set<Permission> }[] = [];
@@ -132,6 +156,8 @@ export class WindowModule implements NimbiModule {
       }
       tokens.push({ name: t.name, hash: digest(v), permissions: new Set(t.permissions) });
     }
+    // tokens a launcher (the desktop) made for this run and passed in the environment, never written anywhere
+    for (const t of launched) tokens.push({ name: t.name, hash: digest(t.token), permissions: new Set(t.permissions) });
     if (!tokens.length) log.warn('window: no tokens, so nobody can connect (window.tokens, with the tokens in .env)');
 
     const server = new WebSocketServer({ host: cfg.host, port: cfg.port, maxPayload: 64 * 1024 });

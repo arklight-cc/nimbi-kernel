@@ -16,7 +16,7 @@ import { promptFor, type Session } from './commands.ts';
 import { loadConfigFiles, parseSection, type Plain } from './config.ts';
 import { Kernel, kernelConfigSchema, modulesFromCatalog, type ModuleCatalog, type NimbiModule } from './kernel.ts';
 import { formatLog, LogHub } from './log.ts';
-import { WindowModule } from './window.ts';
+import { LAUNCH_TOKENS_ENV, WindowModule } from './window.ts';
 
 /** Where a package entry points: a path (from the config folder) or a package name (from the run folder). */
 export function resolvePackage(entry: string, o: { configDir: string; runDir: string }): string {
@@ -160,7 +160,7 @@ export async function runHeadless(o: RunOptions): Promise<void> {
     );
     k.add(...(await modulesFromConfig(config, { configDir, runDir })));
     // the window, when the config turns it on (docs/PROTOCOL.md)
-    if ((config.window as { enabled?: unknown } | undefined)?.enabled === true) k.add(new WindowModule(k.config.name));
+    if ((config.window as { enabled?: unknown } | undefined)?.enabled === true || process.env[LAUNCH_TOKENS_ENV]) k.add(new WindowModule(k.config.name));
     await k.start();
     return k;
   };

@@ -146,6 +146,26 @@ describe('the window', () => {
     expect(silent.got).toEqual([{ type: 'error', message: 'no hello' }]);
   });
 
+  it('the tokens a launcher passes in the environment turn the window on, with their permissions', async () => {
+    process.env.NIMBI_LAUNCH_TOKENS = JSON.stringify([
+      { name: 'desktop', token: 'a-token-the-desktop-made-0123456789', permissions: ['observe', 'admin'] },
+      { name: 'bad', token: 'short', permissions: ['observe'] },
+    ]);
+    try {
+      const w = new WindowModule('home');
+      kernel = new Kernel({ config: { window: { port: 0 } }, dataRoot: mkdtempSync(join(tmpdir(), 'nimbi-window-')) }); // not enabled in the config
+      kernel.add(w);
+      await kernel.start();
+      const c = await connect(w.port);
+      c.send({ type: 'hello', version: 1, token: 'a-token-the-desktop-made-0123456789' });
+      await c.until(() => c.got.some((m) => m.type === 'welcome'));
+      expect(c.got[0]).toMatchObject({ name: 'desktop', permissions: ['observe', 'admin'] });
+      c.ws.close();
+    } finally {
+      delete process.env.NIMBI_LAUNCH_TOKENS;
+    }
+  });
+
   it('will not listen beyond this PC unless remote is on', async () => {
     kernel = new Kernel({ config: { window: { ...config.window, host: '0.0.0.0' } }, dataRoot: mkdtempSync(join(tmpdir(), 'nimbi-window-')) });
     kernel.add(new WindowModule());
