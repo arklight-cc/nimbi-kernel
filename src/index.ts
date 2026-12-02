@@ -5,6 +5,7 @@ export * from './config.ts';
 export type * from './contracts.ts';
 export * from './kernel.ts';
 export * from './log.ts';
+export * from './remote.ts';
 export * from './run.ts';
 export * from './services.ts';
 export * from './state.ts';
