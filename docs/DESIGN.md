@@ -174,7 +174,7 @@ Everything that thinks, remembers and feels is one repository, `nimbi-brain`. It
 
 - All LLM instructions live in the persona, as text, not in code: how to reply, when to stay quiet, how to speak first, what to extract into memory, how to organize, how to write the diary, how to review closeness. Code only assembles them and reads the answers.
 - The reply header is read by code, so the persona also lists what the header may contain (moves, moods, waits). Code checks against that list. Adding a mood is a persona change, not a code change.
-- The default persona is `nimbi-persona-default`, with a Japanese and an English version. Another character is a fork of that repository.
+- The default persona is `nimbi-persona-default`, with a Japanese and an English version. Another character is a fork of that repository (the owner's own is `nimbi-persona-nimbi`, private).
 
 ---
 
