@@ -254,7 +254,7 @@ including other people's repositories.
 - Each repository is one package at its root (`@arklight/nimbi-<name>`), with its own tests, CI and the private-information check.
 - During development, repositories sit side by side and use the kernel from `../nimbi-kernel` (`link:`). Published versions will come from npm with a kernel version range.
 - Modules write config schemas with the `z` the kernel exports, so there is one copy of zod.
-- The CI of a module that uses the kernel checks it out with the repository secret `NIMBI_READ_TOKEN` (a fine-grained token that can only read `nimbi-kernel`). Without it, CI fails and says so. Repository secrets, not an org secret: on the free plan, org secrets may not reach private repositories.
+- The CI of a module that uses the kernel checks it out (and any other nimbi repository it needs) as a public repository, without a token. (Before the repositories went public on 2026-12-04, a read-only token, `NIMBI_READ_TOKEN`, did this.) The owner's own persona, nimbi-persona-nimbi, stays private and no CI reads it.
 - Config is split in two: kernel and modules (which modules, Discord, STT, ...) and the brain (persona choice, memory, proactive speech, ...).
 
 ---
