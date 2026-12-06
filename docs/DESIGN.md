@@ -351,11 +351,11 @@ Daily use moves from the old bot to nimbi after step 6. How to move the memory d
 
 ## 10. The GUI (decided with the owner 2026-12-06)
 
-### 10.1 What it looks like (first version)
+### 10.1 What it looks like
 
-- One window of frosted glass (Windows 11's acrylic, the desktop blurred behind it; plain on systems without it). Text sits on lightly white panels so it stays readable.
+- **Dark, close to the voice-chat apps people already use** (2026-12-06, the owner: an own light palette looked cheap; this replaced the frosted glass of the first versions). The window is still acrylic underneath, the layers on it nearly opaque.
 - A menu across the top: home, character, voice and sound, logs.
-- Home: **laid out like a call screen** (2026-12-06, the owner): the conversation on the left (chat: written to her as the owner's DM, she answers in text; VC: what she heard in the call and what she said aloud, written words she answers aloud), her in the middle with her state, the call and her name on her stage, and under her a row of controls (join or leave the call, stop her talking, sleep or wake, put her out or bring her in). Nothing like settings on it: restart is on the character page, the sound test and floors on voice and sound.
+- Home: **laid out like a call screen** (2026-12-06, the owner): the conversation on the left (chat: written to her as the owner's DM, she answers in text; VC: what she heard in the call and what she said aloud, written words she answers aloud), her in the middle with her name on her stage (her state only while she is not simply awake; the call shows in the call button's colour), and under her a row of controls (join or leave the call, stop her talking, sleep or wake, put her out or bring her in). Nothing like settings on it: restart is on the character page, the sound test and floors on voice and sound.
 - Character: switch or make characters (§4.3), the icon, the persona's text with save and going back to an earlier version.
 - Voice and sound: the level heard now, the hearing floor, the speaking volume and speed, a button to try the voice.
 - Logs: search and a filter by kind.
