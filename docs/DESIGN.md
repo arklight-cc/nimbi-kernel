@@ -176,6 +176,12 @@ Everything that thinks, remembers and feels is one repository, `nimbi-brain`. It
 - The reply header is read by code, so the persona also lists what the header may contain (moves, moods, waits). Code checks against that list. Adding a mood is a persona change, not a code change.
 - The default persona is `nimbi-persona-default`, with a Japanese and an English version. Another character is a fork of that repository (the owner's own is `nimbi-persona-nimbi`, private).
 
+### 4.2 One character, one memory (decided with the owner 2026-12-06)
+
+- A **character** is one unit: persona, name, voice, avatar and memory. Its memory (profiles, the notes on how close they are, the diary, lingering feelings) is written in that persona's words, so it never goes with another persona.
+- Changing the same character's persona (rules, traits, wording) keeps its memory. A different character gets its own memory; when one is made from another, the owner chooses whether it starts empty or with a copy.
+- Today one run folder (`nimbi run`: config and `data/`) is one character. The GUI is to let the owner pick or switch characters after it starts (not built yet).
+
 ---
 
 ## 5. The window
