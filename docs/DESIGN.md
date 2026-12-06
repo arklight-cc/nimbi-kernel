@@ -365,13 +365,13 @@ Daily use moves from the old bot to nimbi after step 6. How to move the memory d
 
 ### 10.2 Her avatar inside the GUI
 
-- **One avatar, moved between places, never two drawn at once.** While the GUI is open she sits inside it; a button ("put outside") moves her to the desktop window as today, and another brings her back. Dragging her out comes later.
+- **One avatar, moved between places, never two drawn at once.** While the GUI is open she sits inside it. **She is dragged out and back in, no button** (2026-12-06, the owner): dragged off the GUI she grows to her own desktop size and stays where she is dropped; dragged over the GUI she shrinks to her place in it and, dropped there, sits inside. A right click on her also offers putting her out or bringing her in. Her place is a column on the left of every page, so changing pages never moves her.
 - Her avatar window is moved, not reloaded: inside, it is owned by the GUI window, placed over the GUI's avatar area and follows the GUI; outside, it goes back to where it was. Her transparency stays as it is (built 2026-12-06; moving a web contents view between windows was the other way, not needed).
 - Closing the GUI with her inside puts her back on the desktop: she never vanishes. Where she was last is kept for the next start.
 
 ### 10.3 The GUI is replaceable (the owner expects to rebuild it many times)
 
 - **The GUI is its own package and repository, `nimbi-gui`**: a built page, like a body. The desktop opens whichever GUI page it is given (`--gui <folder>`), as it does bodies, so another GUI or an older version can be used without changing anything else.
-- It holds no behaviour: everything it shows or changes goes through the window (§5) and a small desktop bridge (moving the avatar in and out, the window's look). A new GUI needs no change in the core or the modules.
+- It holds no behaviour: everything it shows or changes goes through the window (§5) and a small desktop bridge (her place in it, moving the avatar in and out, the window's own buttons: minimize, maximize, close). A new GUI needs no change in the core or the modules.
 - **Colours, glass, spacing and layout sizes are in one theme file** (CSS variables); the pages use only those names.
 - Every GUI version that was tried is tagged in `nimbi-gui` (`gui-v1`, `gui-v2`, ...), and the mockups agreed with the owner are kept in its `design/` folder, so any earlier look can be brought back.
