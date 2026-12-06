@@ -184,6 +184,14 @@ Everything that thinks, remembers and feels is one repository, `nimbi-brain`. It
 - Each character has its own `.env` and config, API keys and models included (one may use a fine-tuned or local model of its own); nothing is shared between characters by default. A new character starts from a default `.env` (names only, no values) and the default config, copied into its folder. Its Discord bot is its own too (the bot's icon and name are the character's).
 - The icon is the character's: an image in its persona repository (beside the language folders), used by the tray, the GUI and, at start, the Discord bot's avatar when it differs (the avatar change is rate limited, so once, not often).
 
+### 4.3 Character folders (decided with the owner 2026-12-06)
+
+- **A character folder is a run folder**: `config/` (default.toml, local.toml), `.env`, `data/` and, for the desktop, `body.json`. `nimbi run` in any such folder works as before.
+- **The nimbi home** (`NIMBI_HOME`; default `~/.nimbi`) holds `characters.toml`, the list of characters by name and folder, the one used last, and `template/`, the folder new characters are copied from. A character listed there may live anywhere (the first one, `nimbi`, is the trial folder as it is; nothing is moved).
+- **The template** is the distribution's (nimbi-desktop ships one: its default config and a `.env.example` with the variable names and no values). It is copied into the home once, so the owner may change their own default.
+- `nimbi new <name>` copies the template into `<home>/characters/<name>`, with `.env.example` as the `.env` to fill in, and adds it to the list; `--from <name>` copies another character's config and `.env` instead (`--with-memory` also its `data/`; otherwise memory starts empty). `nimbi add <name> <folder>` lists a folder that already exists. `nimbi list` shows them. `nimbi run <name>` runs a listed character (and marks it used last); `nimbi run` with no name runs the current folder, as before.
+- Names are letters, digits, `-` and `_`, so they are safe as folder names.
+
 ---
 
 ## 5. The window
@@ -338,3 +346,30 @@ Reach parity with the old bot step by step. Tests pass at every step.
 10. **Electron GUI** (after the design is decided).
 
 Daily use moves from the old bot to nimbi after step 6. How to move the memory database is decided then.
+
+---
+
+## 10. The GUI (decided with the owner 2026-12-06)
+
+### 10.1 What it looks like (first version)
+
+- One window of frosted glass (Windows 11's acrylic, the desktop blurred behind it; plain on systems without it). Text sits on lightly white panels so it stays readable.
+- A menu across the top: home, character, voice and sound, logs.
+- Home: her avatar on the left; on the right what she is doing (awake, in a call), a few numbers of the day, the last thing she said, and buttons (try an expression, try the voice, sleep, restart).
+- Character: switch or make characters (§4.3), the icon, the persona's text with save and going back to an earlier version.
+- Voice and sound: the level heard now, the hearing floor, the speaking volume and speed, a button to try the voice.
+- Logs: search and a filter by kind.
+- Order of building: character folders (§4.3), the icon, this GUI, the Discord avatar.
+
+### 10.2 Her avatar inside the GUI
+
+- **One avatar, moved between places, never two drawn at once.** While the GUI is open she sits inside it; a button ("put outside") moves her to the desktop window as today, and another brings her back. Dragging her out comes later.
+- The avatar page is moved, not reloaded (Electron moves a web contents view between windows). If its transparency cannot survive the move, it gets a background while inside the GUI.
+- Closing the GUI with her inside puts her back on the desktop: she never vanishes. Where she was last is kept for the next start.
+
+### 10.3 The GUI is replaceable (the owner expects to rebuild it many times)
+
+- **The GUI is its own package and repository, `nimbi-gui`**: a built page, like a body. The desktop opens whichever GUI page it is given (`--gui <folder>`), as it does bodies, so another GUI or an older version can be used without changing anything else.
+- It holds no behaviour: everything it shows or changes goes through the window (§5) and a small desktop bridge (moving the avatar in and out, the window's look). A new GUI needs no change in the core or the modules.
+- **Colours, glass, spacing and layout sizes are in one theme file** (CSS variables); the pages use only those names.
+- Every GUI version that was tried is tagged in `nimbi-gui` (`gui-v1`, `gui-v2`, ...), and the mockups agreed with the owner are kept in its `design/` folder, so any earlier look can be brought back.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// nimbi run [--config <dir>] [--data <dir>]: starts the core headless from the current folder.
+// nimbi run [<character>] | list | new | add (src/cli.ts): starts the core headless, or manages the character list.
 // The packages are TypeScript sources, so tsx is registered first.
 import { register } from 'tsx/esm/api';
 

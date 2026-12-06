@@ -1,33 +1,90 @@
 /**
- * The command line: `nimbi run [--config <dir>] [--data <dir>]` starts the core headless in the current folder
- * (docs/DESIGN.md §2.1). The GUI is not needed for this.
+ * The command line (docs/DESIGN.md §2.1, §4.3). The GUI is not needed for any of it.
+ *
+ *   nimbi run [<character>] [--config <dir>] [--data <dir>]   start the core: a listed character, or the current folder
+ *   nimbi list                                                 the characters in the nimbi home
+ *   nimbi new <name> [--template <dir> | --from <character> [--with-memory]]
+ *   nimbi add <name> <folder>                                  list a run folder that already exists
  */
+import { addCharacter, characterPath, listCharacters, markUsed, newCharacter, nimbiHome } from './home.ts';
 import { runHeadless } from './run.ts';
 
-const USAGE = 'usage: nimbi run [--config <dir>] [--data <dir>]  (default: ./config and ./data)';
+const USAGE = `usage:
+  nimbi run [<character>] [--config <dir>] [--data <dir>]   (no character: the current folder, ./config and ./data)
+  nimbi list
+  nimbi new <name> [--template <dir> | --from <character> [--with-memory]]
+  nimbi add <name> <folder>
+the characters are listed in the nimbi home (NIMBI_HOME, default ~/.nimbi)`;
 
-export async function main(argv: string[]): Promise<number> {
-  const [cmd, ...rest] = argv;
-  if (cmd !== 'run') {
-    console.error(USAGE);
-    return cmd === undefined || cmd === 'help' || cmd === '--help' ? 0 : 2;
-  }
-  const opts: { config?: string; data?: string } = {};
+type Parsed = { words: string[]; opts: Record<string, string | true> };
+
+/** Positional words and --options; valued options take the next word or =value. */
+function parse(rest: string[], valued: string[], flags: string[]): Parsed {
+  const out: Parsed = { words: [], opts: {} };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!;
-    const m = /^--(config|data)(?:=(.*))?$/.exec(a);
-    const value = m ? (m[2] ?? rest[++i]) : undefined;
-    if (!m || value === undefined) {
-      console.error(`unknown or incomplete option "${a}"\n${USAGE}`);
-      return 2;
+    const m = /^--([a-z-]+)(?:=(.*))?$/.exec(a);
+    if (!m) {
+      out.words.push(a);
+      continue;
     }
-    opts[m[1] as 'config' | 'data'] = value;
+    const name = m[1]!;
+    if (flags.includes(name) && m[2] === undefined) out.opts[name] = true;
+    else if (valued.includes(name)) {
+      const v = m[2] ?? rest[++i];
+      if (v === undefined) throw new Error(`--${name} needs a value`);
+      out.opts[name] = v;
+    } else throw new Error(`unknown option "${a}"`);
   }
+  return out;
+}
+
+export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env, say: (line: string) => void = console.log): Promise<number> {
+  const [cmd, ...rest] = argv;
+  const home = nimbiHome(env);
   try {
-    await runHeadless({ runDir: process.cwd(), configDir: opts.config, dataDir: opts.data });
-    return 0;
+    switch (cmd) {
+      case 'run': {
+        const p = parse(rest, ['config', 'data'], []);
+        if (p.words.length > 1) throw new Error('run takes one character name at most');
+        const name = p.words[0];
+        const runDir = name ? characterPath(home, name) : process.cwd();
+        if (name) markUsed(home, name);
+        await runHeadless({ runDir, configDir: p.opts.config as string | undefined, dataDir: p.opts.data as string | undefined });
+        return 0;
+      }
+      case 'list': {
+        const all = listCharacters(home);
+        if (!all.length) say(`no characters yet in ${home} (nimbi new <name> or nimbi add <name> <folder>)`);
+        for (const c of all) say(`${c.last ? '*' : ' '} ${c.name}  ${c.path}${c.exists ? '' : '  (folder missing)'}`);
+        return 0;
+      }
+      case 'new': {
+        const p = parse(rest, ['template', 'from'], ['with-memory']);
+        if (p.words.length !== 1) throw new Error('new wants one name');
+        if (p.opts.template && p.opts.from) throw new Error('--template or --from, not both');
+        const dir = newCharacter(home, p.words[0]!, {
+          template: p.opts.template as string | undefined,
+          from: p.opts.from as string | undefined,
+          withMemory: p.opts['with-memory'] === true,
+        });
+        say(`made ${p.words[0]} in ${dir}`);
+        if (!p.opts.from) say('fill in its .env (keys and tokens) before running it');
+        return 0;
+      }
+      case 'add': {
+        const p = parse(rest, [], []);
+        if (p.words.length !== 2) throw new Error('add wants a name and a folder');
+        const dir = addCharacter(home, p.words[0]!, p.words[1]!);
+        say(`listed ${p.words[0]} at ${dir}`);
+        return 0;
+      }
+      default:
+        console.error(USAGE);
+        return cmd === undefined || cmd === 'help' || cmd === '--help' ? 0 : 2;
+    }
   } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
+    console.error(`${e instanceof Error ? e.message : String(e)}\n${USAGE}`);
     return 1;
   }
 }

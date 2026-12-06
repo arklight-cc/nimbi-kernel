@@ -30,11 +30,16 @@ export function resolvePackage(entry: string, o: { configDir: string; runDir: st
     if (!main) throw new Error(`package "${entry}" says no entry point (exports "." or main)`);
     return resolve(p, main);
   }
-  try {
-    return createRequire(join(o.runDir, 'noop.js')).resolve(entry);
-  } catch {
-    throw new Error(`package "${entry}" is not installed in ${o.runDir}`);
+  // from the run folder first; then from beside the kernel, so a character folder (docs/DESIGN.md §4.3) can
+  // name the packages a distribution installed with it
+  for (const from of [join(o.runDir, 'noop.js'), import.meta.url]) {
+    try {
+      return createRequire(from).resolve(entry);
+    } catch {
+      // try the next place
+    }
   }
+  throw new Error(`package "${entry}" is not installed in ${o.runDir}`);
 }
 
 /** Every module the packages offer. A name offered twice is an error. */
