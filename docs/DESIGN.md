@@ -189,7 +189,7 @@ Everything that thinks, remembers and feels is one repository, `nimbi-brain`. It
 - **A character folder is a run folder**: `config/` (default.toml, local.toml), `.env`, `data/` and, for the desktop, `body.json`. `nimbi run` in any such folder works as before.
 - **The nimbi home** (`NIMBI_HOME`; default `~/.nimbi`) holds `characters.toml`, the list of characters by name and folder, the one used last, and `template/`, the folder new characters are copied from. A character listed there may live anywhere (the first one, `nimbi`, is the trial folder as it is; nothing is moved).
 - **The template** is the distribution's (nimbi-desktop ships one: its default config and a `.env.example` with the variable names and no values). It is copied into the home once, so the owner may change their own default.
-- `nimbi new <name>` copies the template into `<home>/characters/<name>`, with `.env.example` as the `.env` to fill in, and adds it to the list; `--from <name>` copies another character's config and `.env` instead (`--with-memory` also its `data/`; otherwise memory starts empty). `nimbi add <name> <folder>` lists a folder that already exists. `nimbi list` shows them. `nimbi run <name>` runs a listed character (and marks it used last); `nimbi run` with no name runs the current folder, as before.
+- **Making a character starts with its language**, then a persona written in that language, then its keys. `nimbi new <name> --lang <code> [--persona <repo>]` takes the language pack `nimbi-lang-<code>` and the persona's `<code>` folder (default `nimbi-persona-default`), both found beside the kernel (side by side in development, in `node_modules/@arklight` when installed), and writes them into the new config's `[persona]`; a persona not written in that language is refused. It copies the template into `<home>/characters/<name>`, with `.env.example` as the `.env` to fill in, and adds it to the list; `--from <name>` copies another character's config and `.env` instead (`--with-memory` also its `data/`; otherwise memory starts empty). `nimbi add <name> <folder>` lists a folder that already exists. `nimbi list` shows them. `nimbi run <name>` runs a listed character (and marks it used last); `nimbi run` with no name runs the current folder, as before.
 - Names are letters, digits, `-` and `_`, so they are safe as folder names.
 
 ---
@@ -359,6 +359,8 @@ Daily use moves from the old bot to nimbi after step 6. How to move the memory d
 - Character: switch or make characters (§4.3), the icon, the persona's text with save and going back to an earlier version.
 - Voice and sound: the level heard now, the hearing floor, the speaking volume and speed, a button to try the voice.
 - Logs: search and a filter by kind.
+- Making a character in the GUI follows the same order as `nimbi new`: language, persona, keys (first start, and "make a new one").
+- The GUI's own display language is a setting of its own, apart from the characters' languages (someone may run a Japanese character from an English screen); by default it follows the system's language.
 - Order of building: character folders (§4.3), the icon, this GUI, the Discord avatar.
 
 ### 10.2 Her avatar inside the GUI

@@ -8,9 +8,10 @@
  *   [characters.nimbi]
  *   path = "C:/workspace/nimbi-trial"
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'smol-toml';
 
 export const HOME_ENV = 'NIMBI_HOME';
@@ -79,7 +80,35 @@ export function addCharacter(home: string, name: string, folder: string): string
   return path;
 }
 
+/** Where language packs and personas are looked for: beside the kernel (side by side in development, or in node_modules/@arklight when installed). */
+export const BESIDE_KERNEL = resolve(fileURLToPath(import.meta.url), '..', '..', '..');
+
+/** The language packs found beside the kernel: folders nimbi-lang-<code> with a lang.toml. */
+export function languagePacks(beside = BESIDE_KERNEL): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!existsSync(beside)) return out;
+  for (const e of readdirSync(beside)) {
+    const m = /^nimbi-lang-([a-z]{2,3}(?:-[A-Za-z]+)?)$/.exec(e);
+    if (m && existsSync(join(beside, e, 'lang.toml'))) out[m[1]!] = join(beside, e);
+  }
+  return out;
+}
+
+/** A persona repository: a path, or the name of a folder beside the kernel. Its languages are its folders with a persona.json. */
+export function personaLanguages(persona: string, beside = BESIDE_KERNEL): { dir: string; langs: string[] } {
+  const dir = isAbsolute(persona) || persona.startsWith('.') ? resolve(persona) : join(beside, persona);
+  if (!existsSync(dir)) throw new Error(`persona "${persona}" not found (looked at ${dir})`);
+  const langs = readdirSync(dir).filter((e) => existsSync(join(dir, e, 'persona.json')));
+  return { dir, langs };
+}
+
 export type NewCharacter = {
+  /** The character's language (a language pack's code, e.g. ja). Needed when made from the template. */
+  lang?: string;
+  /** The persona repository (a path, or a folder beside the kernel). Default nimbi-persona-default. */
+  persona?: string;
+  /** Where language packs and personas are looked for (tests). */
+  beside?: string;
   /** A template folder to copy (and to keep as the home's own template when it has none yet). */
   template?: string;
   /** Copy this listed character's config and .env instead of the template. */
@@ -99,6 +128,19 @@ export function newCharacter(home: string, name: string, o: NewCharacter = {}): 
   const dir = join(home, 'characters', name);
   if (existsSync(dir)) throw new Error(`${dir} already exists`);
   if (o.withMemory && !o.from) throw new Error('--with-memory goes with --from <character>');
+  if (o.from && (o.lang || o.persona)) throw new Error("--from keeps that character's language and persona; --lang and --persona go with a new one");
+  // the language first, then a persona written in it (docs/DESIGN.md §4.3)
+  let chosen: { langDir: string; personaDir: string } | null = null;
+  if (!o.from) {
+    const packs = languagePacks(o.beside);
+    const codes = Object.keys(packs).sort();
+    if (!o.lang) throw new Error(`which language? --lang <${codes.join(' | ') || 'no language packs found'}>`);
+    const langDir = packs[o.lang];
+    if (!langDir) throw new Error(`no language pack "${o.lang}" (found: ${codes.join(', ') || 'none'})`);
+    const p = personaLanguages(o.persona ?? 'nimbi-persona-default', o.beside);
+    if (!p.langs.includes(o.lang)) throw new Error(`the persona at ${p.dir} is not written in "${o.lang}" (it has: ${p.langs.join(', ') || 'none'})`);
+    chosen = { langDir, personaDir: join(p.dir, o.lang) };
+  }
 
   if (o.from) {
     const src = characterPath(home, o.from);
@@ -115,6 +157,10 @@ export function newCharacter(home: string, name: string, o: NewCharacter = {}): 
     const tpl = given ?? kept;
     if (!existsSync(tpl)) throw new Error(`no template: give one with --template <folder> (it is then kept as ${kept})`);
     cpSync(tpl, dir, { recursive: true });
+    // which persona and language pack: the brain's [persona] section
+    const cfg = join(dir, 'config', 'default.toml');
+    const section = stringify({ persona: { dir: chosen!.personaDir, langDir: chosen!.langDir } });
+    appendFileSync(cfg, `\n# chosen by nimbi new: the language first, then a persona written in it\n${section}\n`);
     const example = join(dir, '.env.example');
     if (existsSync(example) && !existsSync(join(dir, '.env'))) renameSync(example, join(dir, '.env'));
   }

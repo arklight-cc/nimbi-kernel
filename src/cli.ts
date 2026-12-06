@@ -3,7 +3,7 @@
  *
  *   nimbi run [<character>] [--config <dir>] [--data <dir>]   start the core: a listed character, or the current folder
  *   nimbi list                                                 the characters in the nimbi home
- *   nimbi new <name> [--template <dir> | --from <character> [--with-memory]]
+ *   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>] | nimbi new <name> --from <character> [--with-memory]
  *   nimbi add <name> <folder>                                  list a run folder that already exists
  */
 import { addCharacter, characterPath, listCharacters, markUsed, newCharacter, nimbiHome } from './home.ts';
@@ -12,7 +12,8 @@ import { runHeadless } from './run.ts';
 const USAGE = `usage:
   nimbi run [<character>] [--config <dir>] [--data <dir>]   (no character: the current folder, ./config and ./data)
   nimbi list
-  nimbi new <name> [--template <dir> | --from <character> [--with-memory]]
+  nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>]   (the language first, then a persona in it)
+  nimbi new <name> --from <character> [--with-memory]
   nimbi add <name> <folder>
 the characters are listed in the nimbi home (NIMBI_HOME, default ~/.nimbi)`;
 
@@ -39,7 +40,7 @@ function parse(rest: string[], valued: string[], flags: string[]): Parsed {
   return out;
 }
 
-export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env, say: (line: string) => void = console.log): Promise<number> {
+export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env, say: (line: string) => void = console.log, beside?: string): Promise<number> {
   const [cmd, ...rest] = argv;
   const home = nimbiHome(env);
   try {
@@ -60,13 +61,16 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
         return 0;
       }
       case 'new': {
-        const p = parse(rest, ['template', 'from'], ['with-memory']);
+        const p = parse(rest, ['template', 'from', 'lang', 'persona'], ['with-memory']);
         if (p.words.length !== 1) throw new Error('new wants one name');
         if (p.opts.template && p.opts.from) throw new Error('--template or --from, not both');
         const dir = newCharacter(home, p.words[0]!, {
           template: p.opts.template as string | undefined,
           from: p.opts.from as string | undefined,
           withMemory: p.opts['with-memory'] === true,
+          lang: p.opts.lang as string | undefined,
+          persona: p.opts.persona as string | undefined,
+          beside,
         });
         say(`made ${p.words[0]} in ${dir}`);
         if (!p.opts.from) say('fill in its .env (keys and tokens) before running it');
@@ -84,7 +88,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
         return cmd === undefined || cmd === 'help' || cmd === '--help' ? 0 : 2;
     }
   } catch (e) {
-    console.error(`${e instanceof Error ? e.message : String(e)}\n${USAGE}`);
+    console.error(`${e instanceof Error ? e.message : String(e)}  (nimbi help shows the usage)`);
     return 1;
   }
 }

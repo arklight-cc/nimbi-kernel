@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse } from 'smol-toml';
 import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.ts';
 import { addCharacter, characterPath, listCharacters, markUsed, newCharacter, nimbiHome, readCharacters } from '../src/index.ts';
@@ -18,6 +19,21 @@ function template() {
   return t;
 }
 
+/** Language packs and personas beside the kernel: ja and en packs, a default persona in ja only. */
+function beside() {
+  const b = tmp('beside-');
+  for (const code of ['ja', 'en']) {
+    mkdirSync(join(b, `nimbi-lang-${code}`));
+    writeFileSync(join(b, `nimbi-lang-${code}`, 'lang.toml'), `code = "${code}"
+`);
+  }
+  mkdirSync(join(b, 'nimbi-persona-default', 'ja'), { recursive: true });
+  writeFileSync(join(b, 'nimbi-persona-default', 'ja', 'persona.json'), '{}');
+  return b;
+}
+const B = beside();
+const ja = { lang: 'ja', beside: B };
+
 describe('the nimbi home and character folders', () => {
   it('lives in NIMBI_HOME, or ~/.nimbi', () => {
     expect(nimbiHome({ NIMBI_HOME: '/some/where' })).toMatch(/some[\\/]where$/);
@@ -27,20 +43,20 @@ describe('the nimbi home and character folders', () => {
   it('makes a character from the template, keeps the template, and turns .env.example into .env', () => {
     const home = tmp('home-');
     const tpl = template();
-    const dir = newCharacter(home, 'aoi', { template: tpl });
+    const dir = newCharacter(home, 'aoi', { template: tpl, ...ja });
     expect(dir).toBe(join(home, 'characters', 'aoi'));
     expect(readFileSync(join(dir, '.env'), 'utf8')).toContain('DISCORD_TOKEN=');
     expect(existsSync(join(dir, '.env.example'))).toBe(false);
     expect(existsSync(join(dir, 'data'))).toBe(true);
     expect(existsSync(join(home, 'template', 'config', 'default.toml'))).toBe(true);
     // the next one needs no --template: the home keeps its own
-    expect(newCharacter(home, 'ren')).toBe(join(home, 'characters', 'ren'));
+    expect(newCharacter(home, 'ren', ja)).toBe(join(home, 'characters', 'ren'));
     expect(listCharacters(home).map((c) => c.name)).toEqual(['aoi', 'ren']);
   });
 
   it('copies another character, its memory only when asked', () => {
     const home = tmp('home-');
-    const src = newCharacter(home, 'aoi', { template: template() });
+    const src = newCharacter(home, 'aoi', { template: template(), ...ja });
     writeFileSync(join(src, '.env'), 'DISCORD_TOKEN=abc\n');
     writeFileSync(join(src, 'data', 'memory.db'), 'm');
     mkdirSync(join(src, 'logs'));
@@ -66,12 +82,26 @@ describe('the nimbi home and character folders', () => {
   it('refuses bad names, doubles, folders without config, and a missing template', () => {
     const home = tmp('home-');
     expect(() => newCharacter(home, '../x')).toThrow(/not a usable name/);
-    expect(() => newCharacter(home, 'a')).toThrow(/no template/);
+    expect(() => newCharacter(home, 'a', ja)).toThrow(/no template/);
     expect(() => addCharacter(home, 'b', tmp('empty-'))).toThrow(/no config/);
-    newCharacter(home, 'a', { template: template() });
-    expect(() => newCharacter(home, 'a')).toThrow(/already/);
+    newCharacter(home, 'a', { template: template(), ...ja });
+    expect(() => newCharacter(home, 'a', ja)).toThrow(/already/);
     expect(() => characterPath(home, 'nobody')).toThrow(/no character/);
     expect(() => newCharacter(home, 'c', { withMemory: true })).toThrow(/--from/);
+  });
+
+  it('asks the language first, then a persona written in it, and writes both into the config', () => {
+    const home = tmp('home-');
+    const tpl = template();
+    expect(() => newCharacter(home, 'a', { template: tpl, beside: B })).toThrow(/which language\? --lang <en \| ja>/);
+    expect(() => newCharacter(home, 'a', { template: tpl, lang: 'fr', beside: B })).toThrow(/no language pack "fr"/);
+    expect(() => newCharacter(home, 'a', { template: tpl, lang: 'en', beside: B })).toThrow(/not written in "en" \(it has: ja\)/);
+    expect(() => newCharacter(home, 'a', { template: tpl, lang: 'ja', persona: 'nobody', beside: B })).toThrow(/not found/);
+    const dir = newCharacter(home, 'a', { template: tpl, ...ja });
+    const cfg = parse(readFileSync(join(dir, 'config', 'default.toml'), 'utf8')) as { kernel: unknown; persona: { dir: string; langDir: string } };
+    expect(cfg.kernel).toEqual({ name: 'x' });
+    expect(cfg.persona).toEqual({ dir: join(B, 'nimbi-persona-default', 'ja'), langDir: join(B, 'nimbi-lang-ja') });
+    expect(() => newCharacter(home, 'b', { from: 'a', lang: 'ja' })).toThrow(/keeps that character/);
   });
 
   it('the command line: new, add, list', async () => {
@@ -79,7 +109,7 @@ describe('the nimbi home and character folders', () => {
     const env = { NIMBI_HOME: home };
     const lines: string[] = [];
     const say = (l: string) => lines.push(l);
-    expect(await main(['new', 'aoi', '--template', template()], env, say)).toBe(0);
+    expect(await main(['new', 'aoi', '--lang', 'ja', '--template', template()], env, say, B)).toBe(0);
     const run = tmp('run-');
     mkdirSync(join(run, 'config'));
     expect(await main(['add', 'nimbi', run], env, say)).toBe(0);
