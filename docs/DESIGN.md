@@ -353,7 +353,7 @@ Daily use moves from the old bot to nimbi after step 6. How to move the memory d
 
 ### 10.1 What it looks like
 
-- **Dark, close to the voice-chat apps people already use** (2026-12-06, the owner: an own light palette looked cheap; this replaced the frosted glass of the first versions). The window is still acrylic underneath, the layers on it nearly opaque.
+- **Built from Fluent 2, Microsoft's design system** (2026-12-06, the owner: looks Claude designs from scratch were poor, and nimbi should not borrow Discord's): Fluent UI Web Components and Fluent System Icons (MIT), its tokens light or dark as the system is, the window on Mica. Our CSS holds only the layout. (Replaced: frosted glass, then a dark Discord-like palette.)
 - A menu across the top: home, character, voice and sound, logs.
 - Home: **laid out like a call screen** (2026-12-06, the owner): the conversation on the left (chat: written to her as the owner's DM, she answers in text; VC: what she heard in the call and what she said aloud, written words she answers aloud), her in the middle with her name on her stage (her state only while she is not simply awake; the call shows in the call button's colour), and under her a row of controls (join or leave the call, stop her talking, sleep or wake, put her out or bring her in). Nothing like settings on it: restart is on the character page, the sound test and floors on voice and sound.
 - Character: switch or make characters (§4.3), the icon, the persona's text with save and going back to an earlier version.
