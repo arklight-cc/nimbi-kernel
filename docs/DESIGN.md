@@ -366,7 +366,7 @@ Daily use moves from the old bot to nimbi after step 6. How to move the memory d
 ### 10.2 Her avatar inside the GUI
 
 - **One avatar, moved between places, never two drawn at once.** While the GUI is open she sits inside it; a button ("put outside") moves her to the desktop window as today, and another brings her back. Dragging her out comes later.
-- The avatar page is moved, not reloaded (Electron moves a web contents view between windows). If its transparency cannot survive the move, it gets a background while inside the GUI.
+- Her avatar window is moved, not reloaded: inside, it is owned by the GUI window, placed over the GUI's avatar area and follows the GUI; outside, it goes back to where it was. Her transparency stays as it is (built 2026-12-06; moving a web contents view between windows was the other way, not needed).
 - Closing the GUI with her inside puts her back on the desktop: she never vanishes. Where she was last is kept for the next start.
 
 ### 10.3 The GUI is replaceable (the owner expects to rebuild it many times)
