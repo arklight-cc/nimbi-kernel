@@ -355,7 +355,7 @@ Daily use moves from the old bot to nimbi after step 6. How to move the memory d
 
 - One window of frosted glass (Windows 11's acrylic, the desktop blurred behind it; plain on systems without it). Text sits on lightly white panels so it stays readable.
 - A menu across the top: home, character, voice and sound, logs.
-- Home: **her avatar in the middle, the conversation under her, little else** (2026-12-06, the owner: settings out of sight on home). Her state (awake, in a call) as small chips on her stage. The conversation has two modes: chat (written to her as the owner's DM, she answers in text) and VC (what she heard in the call and what she said aloud; written words she answers aloud; join or leave the call, stop her talking). Sleep, wake and restart are on the character page, the sound test on voice and sound.
+- Home: **laid out like a call screen** (2026-12-06, the owner): the conversation on the left (chat: written to her as the owner's DM, she answers in text; VC: what she heard in the call and what she said aloud, written words she answers aloud), her in the middle with her state, the call and her name on her stage, and under her a row of controls (join or leave the call, stop her talking, sleep or wake, put her out or bring her in). Nothing like settings on it: restart is on the character page, the sound test and floors on voice and sound.
 - Character: switch or make characters (§4.3), the icon, the persona's text with save and going back to an earlier version.
 - Voice and sound: the level heard now, the hearing floor, the speaking volume and speed, a button to try the voice.
 - Logs: search and a filter by kind.
@@ -365,7 +365,7 @@ Daily use moves from the old bot to nimbi after step 6. How to move the memory d
 
 ### 10.2 Her avatar inside the GUI
 
-- **One avatar, moved between places, never two drawn at once.** While the GUI is open she sits inside it. **She is dragged out and back in, no button** (2026-12-06, the owner): dragged off the GUI she grows to her own desktop size and stays where she is dropped; dragged over the GUI she shrinks to her place in it and, dropped there, sits inside. A right click on her also offers putting her out or bringing her in. On the home page she stands in the middle; on the other pages in a column on the left.
+- **One avatar, moved between places, never two drawn at once.** While the GUI is open she sits inside it. **A button under her puts her out and brings her back** (2026-12-06, the owner, replacing dragging her in and out): out, she sinks below the bottom of her place in the GUI and rises from the bottom of the screen to where she was on the desktop; in, she sinks below the screen and rises up into the GUI. On the desktop she is still dragged to move. A right click on her also offers out / in. On the home page she stands in the middle; on the other pages in a column on the left.
 - Her avatar window is moved, not reloaded: inside, it is owned by the GUI window, placed over the GUI's avatar area and follows the GUI; outside, it goes back to where it was. Her transparency stays as it is (built 2026-12-06; moving a web contents view between windows was the other way, not needed).
 - Closing the GUI with her inside puts her back on the desktop: she never vanishes. Where she was last is kept for the next start.
 
