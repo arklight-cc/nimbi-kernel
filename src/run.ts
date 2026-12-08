@@ -13,7 +13,8 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { promptFor, type Session } from './commands.ts';
-import { BESIDE_KERNEL } from './home.ts';
+import { BESIDE_KERNEL, nimbiHome } from './home.ts';
+import { MODELS_ENV, modelsDir, shareModels } from './models.ts';
 import { loadConfigFiles, parseSection, type Plain } from './config.ts';
 import { Kernel, kernelConfigSchema, modulesFromCatalog, type ModuleCatalog, type NimbiModule } from './kernel.ts';
 import { formatLog, LogHub } from './log.ts';
@@ -131,6 +132,18 @@ export async function runHeadless(o: RunOptions): Promise<void> {
   if (existsSync(envFile)) process.loadEnvFile(envFile);
   const logs = new LogHub();
   const offLog = logs.subscribe((r) => write(formatLog(r)));
+  // models: one folder for every character (the nimbi home's models/), so the same model is never fetched twice
+  process.env[MODELS_ENV] ??= join(nimbiHome(), 'models');
+  {
+    const log = logs.logger('kernel');
+    try {
+      const { moved, twice } = shareModels(join(dataRoot, 'models'), modelsDir());
+      if (moved.length) log.info(`models moved into the shared folder ${modelsDir()}: ${moved.join(', ')}`);
+      if (twice.length) log.warn(`${join(dataRoot, 'models')} has models the shared folder has too (not used; can be deleted): ${twice.slice(0, 5).join(', ')}${twice.length > 5 ? ` and ${twice.length - 5} more` : ''}`);
+    } catch (e) {
+      log.warn(`could not move this character's models into the shared folder: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   /** What to do once the command running now returns. */
   let after: 'restart' | 'shutdown' | null = null;
   /** A restart or shutdown asked from elsewhere (the window): done at once, not after a typed line. */

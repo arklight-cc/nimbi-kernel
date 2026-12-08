@@ -6,6 +6,7 @@ export type * from './contracts.ts';
 export * from './home.ts';
 export * from './kernel.ts';
 export * from './log.ts';
+export * from './models.ts';
 export * from './remote.ts';
 export * from './run.ts';
 export * from './services.ts';
