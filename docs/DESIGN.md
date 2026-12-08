@@ -181,7 +181,7 @@ Everything that thinks, remembers and feels is one repository, `nimbi-brain`. It
 - Changing the same character's persona (rules, traits, wording) keeps its memory. A different character gets its own memory; when one is made from another, the owner chooses whether it starts empty or with a copy.
 - Today one run folder (`nimbi run`: config and `data/`) is one character. The GUI is to let the owner pick or switch characters after it starts (not built yet).
 - Each character has its own `.env` and config, API keys and models included (one may use a fine-tuned or local model of its own); nothing is shared between characters by default. A new character starts from a default `.env` (names only, no values) and the default config, copied into its folder. Its Discord bot is its own too (the bot's icon and name are the character's).
-- The icon is the character's: an image in its persona repository (beside the language folders), used by the tray, the GUI and, at start, the Discord bot's avatar when it differs (the avatar change is rate limited, so once, not often).
+- The icon is the character's: an image in its persona repository (beside the language folders), used by the GUI and its windows and, at start, the Discord bot's avatar when it differs (the avatar change is rate limited, so once, not often). The tray always shows nimbi's own app icon (2026-12-09, the owner; nimbi-desktop assets/), which the windows also show while a character has none.
 
 ### 4.3 Character folders (decided with the owner 2026-12-06)
 
