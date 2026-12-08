@@ -117,5 +117,12 @@ describe('the nimbi home and character folders', () => {
     expect(await main(['list'], env, say)).toBe(0);
     expect(lines.map((l) => l.trim().split(/\s+/)[0])).toEqual(['aoi', 'nimbi']);
     expect(await main(['new'], env, say)).toBe(1);
+    // the GUI's list and choosing the next one
+    expect(await main(['use', 'nimbi'], env, say)).toBe(0);
+    lines.length = 0;
+    expect(await main(['list', '--json'], env, say)).toBe(0);
+    const all = JSON.parse(lines[0]!) as { name: string; last: boolean; exists: boolean }[];
+    expect(all.map((c) => [c.name, c.last, c.exists])).toEqual([['aoi', false, true], ['nimbi', true, true]]);
+    expect(await main(['use', 'nobody'], env, say)).toBe(1);
   });
 });

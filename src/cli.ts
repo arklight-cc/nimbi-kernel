@@ -2,7 +2,8 @@
  * The command line (docs/DESIGN.md §2.1, §4.3). The GUI is not needed for any of it.
  *
  *   nimbi run [<character>] [--config <dir>] [--data <dir>]   start the core: a listed character, or the current folder
- *   nimbi list                                                 the characters in the nimbi home
+ *   nimbi list [--json]                                        the characters in the nimbi home (--json: one array, for the GUI)
+ *   nimbi use <name>                                           marks a character as the one used last (the desktop starts it)
  *   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>] | nimbi new <name> --from <character> [--with-memory]
  *   nimbi add <name> <folder>                                  list a run folder that already exists
  */
@@ -11,7 +12,8 @@ import { runHeadless } from './run.ts';
 
 const USAGE = `usage:
   nimbi run [<character>] [--config <dir>] [--data <dir>]   (no character: the current folder, ./config and ./data)
-  nimbi list
+  nimbi list [--json]
+  nimbi use <name>
   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>]   (the language first, then a persona in it)
   nimbi new <name> --from <character> [--with-memory]
   nimbi add <name> <folder>
@@ -55,7 +57,12 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
         return 0;
       }
       case 'list': {
+        const p = parse(rest, [], ['json']);
         const all = listCharacters(home);
+        if (p.opts.json) {
+          say(JSON.stringify(all));
+          return 0;
+        }
         if (!all.length) say(`no characters yet in ${home} (nimbi new <name> or nimbi add <name> <folder>)`);
         for (const c of all) say(`${c.last ? '*' : ' '} ${c.name}  ${c.path}${c.exists ? '' : '  (folder missing)'}`);
         return 0;
@@ -74,6 +81,14 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
         });
         say(`made ${p.words[0]} in ${dir}`);
         if (!p.opts.from) say('fill in its .env (keys and tokens) before running it');
+        return 0;
+      }
+      case 'use': {
+        const p = parse(rest, [], []);
+        if (p.words.length !== 1) throw new Error('use wants one name');
+        const dir = characterPath(home, p.words[0]!);
+        markUsed(home, p.words[0]!);
+        say(`${p.words[0]} is used next (${dir})`);
         return 0;
       }
       case 'add': {
