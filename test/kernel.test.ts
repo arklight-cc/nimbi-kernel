@@ -30,7 +30,7 @@ const admin: Session = { permissions: new Set(['observe', 'talk', 'control', 'me
 const dataRoot = () => mkdtempSync(join(tmpdir(), 'nimbi-kernel-'));
 
 /** A module that records what happens to it. */
-function fake(id: string, opts: Partial<Pick<NimbiModule, 'provides' | 'needs' | 'configSection'>> & {
+function fake(id: string, opts: Partial<Pick<NimbiModule, 'provides' | 'wants' | 'configSection'>> & {
   journal?: string[];
   onStart?: (ctx: ModuleContext) => void | Promise<void>;
   failStop?: boolean;
@@ -40,7 +40,7 @@ function fake(id: string, opts: Partial<Pick<NimbiModule, 'provides' | 'needs' |
     id,
     configSection: opts.configSection,
     provides: opts.provides ?? [],
-    needs: opts.needs ?? [],
+    wants: opts.wants ?? [],
     async start(ctx) {
       j.push(`start ${id}`);
       await opts.onStart?.(ctx);
@@ -84,22 +84,16 @@ describe('ServiceRegistry', () => {
 
 describe('orderModules', () => {
   it('starts providers first and otherwise keeps the given order', () => {
-    const mods = [fake('character', { needs: ['llm', 'tts'] }), fake('tts', { provides: ['tts'] }), fake('llm', { provides: ['llm'] }), fake('logger')];
+    const mods = [fake('character', { wants: ['llm', 'tts'] }), fake('tts', { provides: ['tts'] }), fake('llm', { provides: ['llm'] }), fake('logger')];
     expect(orderModules(mods).order.map((m) => m.id)).toEqual(['llm', 'tts', 'character', 'logger']);
   });
 
-  it('starts what a module wants first when present, and does not report it when missing', () => {
-    const embed = { ...fake('embed'), wants: ['tts'] };
-    expect(orderModules([embed, fake('tts', { provides: ['tts'] })]).order.map((m) => m.id)).toEqual(['tts', 'embed']);
-    expect(orderModules([embed])).toMatchObject({ missing: [] });
-  });
-
-  it('reports needs nobody provides', () => {
-    expect(orderModules([fake('character', { needs: ['tts'] })]).missing).toEqual([{ id: 'character', service: 'tts' }]);
+  it('a service nobody provides is no matter: the module is still ordered and started', () => {
+    expect(orderModules([fake('character', { wants: ['tts'] })]).order.map((m) => m.id)).toEqual(['character']);
   });
 
   it('refuses cycles, duplicate ids and two providers of one service', () => {
-    expect(() => orderModules([fake('a', { provides: ['x'], needs: ['y'] }), fake('b', { provides: ['y'], needs: ['x'] })])).toThrow('a -> b -> a');
+    expect(() => orderModules([fake('a', { provides: ['x'], wants: ['y'] }), fake('b', { provides: ['y'], wants: ['x'] })])).toThrow('a -> b -> a');
     expect(() => orderModules([fake('a'), fake('a')])).toThrow('listed twice');
     expect(() => orderModules([fake('a', { provides: ['x'] }), fake('b', { provides: ['x'] })])).toThrow('both a and b');
   });
@@ -120,7 +114,7 @@ describe('Kernel', () => {
     const k = new Kernel({ config: { kernel: { name: 'home' }, tts: { speed: 1.2 } }, dataRoot: root });
     k.add(
       fake('user', {
-        needs: ['echo'],
+        wants: ['echo'],
         onStart: (ctx) => {
           seen.push(ctx.services.get('echo').say('hi'));
           expect(existsSync(ctx.dataDir)).toBe(true);
@@ -156,7 +150,7 @@ describe('Kernel', () => {
           ctx.commands.register({ name: 'hello', summary: 'x', permission: 'observe', run: () => {} });
         },
       }),
-      fake('b', { journal, needs: ['echo'], failStop: true }),
+      fake('b', { journal, wants: ['echo'], failStop: true }),
     );
     await k.start();
     k.bus.emit('test.ping', { n: 1 });
@@ -170,12 +164,23 @@ describe('Kernel', () => {
     expect(k.logs.recent().some((r) => r.level === 'error' && r.msg.startsWith('b failed to stop'))).toBe(true);
   });
 
-  it('when one module fails to start, stops the ones already started and throws', async () => {
+  it('when one module fails to start, it is off and every other module still starts, even one using its service', async () => {
     const journal: string[] = [];
     const k = new Kernel({ config: {}, dataRoot: dataRoot() });
-    k.add(fake('a', { journal }), fake('b', { journal, onStart: () => { throw new Error('no model'); } }), fake('c', { journal }));
-    await expect(k.start()).rejects.toThrow('b failed to start: no model');
-    expect(journal).toEqual(['start a', 'start b', 'stop a']);
+    k.add(
+      fake('a', { journal }),
+      fake('b', { journal, provides: ['model'], onStart: () => { throw new Error('no model'); } }),
+      fake('c', { journal, wants: ['model'] }),
+    );
+    await k.start();
+    expect(journal).toEqual(['start a', 'start b', 'start c']);
+    expect(k.status()).toEqual([
+      { id: 'a', state: 'running' },
+      { id: 'b', state: 'failed', why: 'no model' },
+      { id: 'c', state: 'running' },
+    ]);
+    await k.stop();
+    expect(journal).toEqual(['start a', 'start b', 'start c', 'stop c', 'stop a']);
   });
 
   it('says when every module has started, and lets a front end run commands', async () => {

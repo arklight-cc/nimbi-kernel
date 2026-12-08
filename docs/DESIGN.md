@@ -101,7 +101,6 @@ interface NimbiModule {
   readonly id: string;              // e.g. "driver.stt.sherpa", "character.default"
   readonly configSection?: string;  // the config section it reads, e.g. "stt" (defaults to the id)
   readonly provides: string[];      // e.g. ["stt"]: services other modules may use
-  readonly needs: string[];         // e.g. ["llm", "tts"]: reported at startup when missing
   readonly wants?: string[];        // used when present: started first, not reported when missing
   start(ctx: ModuleContext): Promise<void>;
   stop(): Promise<void>;
@@ -250,6 +249,8 @@ Every module is its own repository, so someone who wants to change one part fork
 Modules depend only on `@arklight/nimbi-kernel` and outside libraries, never on each other; they talk
 through the kernel (services, events, commands). That also means any module can live anywhere,
 including other people's repositories.
+
+**No module needs another to start** (2026-12-08, the owner). A module names the services it uses (`wants`) only so their modules start first; when one is missing or fails, the module still starts and goes without that feature (`services.has()` where it is used). Nothing stands in for a missing part (no fake service), and the kernel knows no features. A module that fails to start is left off and the rest run.
 
 | Repository | Contents |
 |---|---|

@@ -8,7 +8,6 @@ export function makeFake(): NimbiModule {
   return {
     id: 'fake',
     provides: ['voice'],
-    needs: [],
     async start(ctx: ModuleContext) {
       if ((ctx.config as { fail?: boolean } | undefined)?.fail) throw new Error('told to fail');
       ctx.services.provide('voice', {

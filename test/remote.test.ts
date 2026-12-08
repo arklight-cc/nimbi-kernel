@@ -27,7 +27,7 @@ describe('a module in a process of its own', () => {
   it('stands in for its services, passes events both ways, reads its output from the core and runs commands in the core', async () => {
     const k = new Kernel({ config: {}, dataRoot: mkdtempSync(join(tmpdir(), 'remote-')) });
     const user: NimbiModule = {
-      id: 'user', provides: ['echo-cmd'], needs: ['voice'],
+      id: 'user', provides: ['echo-cmd'], wants: ['voice'],
       async start(ctx) {
         ctx.commands.register({ name: 'echo', summary: 'says it back', permission: 'observe', run: ({ args, out }: { args: string[]; out: (l: string) => void }) => out(args.join(' ')) } as never);
       },
@@ -72,7 +72,8 @@ describe('a module in a process of its own', () => {
   it('a module that cannot start: the start says why', async () => {
     const k = new Kernel({ config: { fake: { fail: true } }, dataRoot: mkdtempSync(join(tmpdir(), 'remote-')) });
     k.add(remote());
-    await expect(k.start()).rejects.toThrow(/told to fail/);
+    await k.start();
+    expect(k.status()[0]).toMatchObject({ state: 'failed', why: expect.stringMatching(/told to fail/) });
     await k.stop();
   }, 30_000);
 });

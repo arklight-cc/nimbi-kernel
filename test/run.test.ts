@@ -13,7 +13,7 @@ function folder(toml: string) {
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'pkg', type: 'module', exports: { '.': './index.mjs' } }));
   writeFileSync(
     join(pkg, 'index.mjs'),
-    `const mod = (id, provides, needs, extra) => ({ id, provides, needs, async start(ctx) { extra?.(ctx); }, async stop() {} });
+    `const mod = (id, provides, wants, extra) => ({ id, provides, wants, async start(ctx) { extra?.(ctx); }, async stop() {} });
 export const nimbiModules = {
   greeter: () => mod('greeter', ['greet'], [], (ctx) => {
     ctx.services.provide('greet', { hi: () => 'hi ' + (ctx.config?.who ?? 'nobody') });

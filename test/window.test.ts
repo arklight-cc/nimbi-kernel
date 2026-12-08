@@ -35,7 +35,6 @@ const speaker = (): NimbiModule & { say?: (t: string) => void } => {
   const m: NimbiModule & { say?: (t: string) => void } = {
     id: 'speaker',
     provides: [],
-    needs: [],
     async start(ctx) {
       m.say = (text) => {
         ctx.bus.emit('test.said', { text, pcm: Buffer.alloc(8) });
@@ -169,6 +168,7 @@ describe('the window', () => {
   it('will not listen beyond this PC unless remote is on', async () => {
     kernel = new Kernel({ config: { window: { ...config.window, host: '0.0.0.0' } }, dataRoot: mkdtempSync(join(tmpdir(), 'nimbi-window-')) });
     kernel.add(new WindowModule());
-    await expect(kernel.start()).rejects.toThrow(/remote/);
+    await kernel.start();
+    expect(kernel.status()[0]).toMatchObject({ state: 'failed', why: expect.stringMatching(/remote/) });
   });
 });

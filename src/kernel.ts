@@ -1,6 +1,8 @@
 /**
- * The kernel: starts modules in an order where every service a module needs is up before it, wires
- * them through the bus, the services and the commands, and stops them in reverse order.
+ * The kernel: starts modules in an order where the services a module uses are up before it when their modules
+ * are there, wires them through the bus, the services and the commands, and stops them in reverse order. No module
+ * needs another to start (2026-12-08, the owner: the parts are apart): a module uses another's service only when it
+ * runs, and one that fails to start is left off while the rest run.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,9 +21,10 @@ export interface NimbiModule {
   readonly configSection?: string;
   /** Services it provides, e.g. ["stt"]. */
   readonly provides: readonly string[];
-  /** Services it uses. Missing ones are reported at startup; the module still starts. */
-  readonly needs: readonly string[];
-  /** Services it uses when present (started first when present, not reported when missing). */
+  /**
+   * Services it uses when they run: their modules start first when present. Nothing is required: a module checks
+   * services.has() where it uses one, and goes without that feature when it is not there.
+   */
   readonly wants?: readonly string[];
   start(ctx: ModuleContext): Promise<void>;
   stop(): Promise<void>;
@@ -61,11 +64,8 @@ export function modulesFromCatalog(names: readonly string[], catalog: ModuleCata
   return names.map((n) => catalog[n]!());
 }
 
-/**
- * Orders modules so providers start before the modules that need them; otherwise keeps the given order.
- * Throws on a cycle. Needs nobody provides are returned, not thrown (the module may cope without).
- */
-export function orderModules(mods: readonly NimbiModule[]): { order: NimbiModule[]; missing: { id: string; service: string }[] } {
+/** Orders modules so providers start before the modules that use them; otherwise keeps the given order. Throws on a cycle. */
+export function orderModules(mods: readonly NimbiModule[]): { order: NimbiModule[] } {
   const ids = new Set<string>();
   const provider = new Map<string, NimbiModule>();
   for (const m of mods) {
@@ -77,7 +77,6 @@ export function orderModules(mods: readonly NimbiModule[]): { order: NimbiModule
       provider.set(s, m);
     }
   }
-  const missing: { id: string; service: string }[] = [];
   const order: NimbiModule[] = [];
   const state = new Map<NimbiModule, 'visiting' | 'done'>();
   const visit = (m: NimbiModule, path: string[]) => {
@@ -85,11 +84,6 @@ export function orderModules(mods: readonly NimbiModule[]): { order: NimbiModule
     if (s === 'done') return;
     if (s === 'visiting') throw new Error(`modules need each other in a circle: ${[...path, m.id].join(' -> ')}`);
     state.set(m, 'visiting');
-    for (const need of m.needs) {
-      const p = provider.get(need);
-      if (!p) missing.push({ id: m.id, service: need });
-      else if (p !== m) visit(p, [...path, m.id]);
-    }
     for (const want of m.wants ?? []) {
       const p = provider.get(want);
       if (p && p !== m) visit(p, [...path, m.id]);
@@ -98,7 +92,7 @@ export function orderModules(mods: readonly NimbiModule[]): { order: NimbiModule
     order.push(m);
   };
   for (const m of mods) visit(m, []);
-  return { order, missing };
+  return { order };
 }
 
 export type ModuleState = 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
@@ -120,6 +114,8 @@ export class Kernel {
   private readonly log: Logger;
   private readonly mods: NimbiModule[] = [];
   private readonly states = new Map<string, ModuleState>();
+  /** Why a module failed to start. */
+  private readonly why = new Map<string, string>();
   private readonly buses = new Map<string, ScopedBus>();
   private started: NimbiModule[] = [];
   /** state.db, opened at start (2026-11-28). */
@@ -143,10 +139,12 @@ export class Kernel {
     return this;
   }
 
-  /** Starts every module. If one fails, the ones already started are stopped and the error is thrown. */
+  /**
+   * Starts every module. One that fails to start is left off and the rest run (2026-12-08, the owner: a missing
+   * setting must not stop the whole core). Why one failed: status() and the status command.
+   */
   async start(): Promise<void> {
-    const { order, missing } = orderModules(this.mods);
-    for (const { id, service } of missing) this.log.warn(`${id} needs the service "${service}", which no module provides`);
+    const { order } = orderModules(this.mods);
     this.stateStore ??= await StateStore.open(join(this.opts.dataRoot, 'state.db'));
     const store = this.stateStore;
     for (const m of order) {
@@ -167,10 +165,10 @@ export class Kernel {
         });
       } catch (err) {
         this.states.set(m.id, 'failed');
+        this.why.set(m.id, err instanceof Error ? err.message : String(err));
         this.cleanUp(m.id);
-        this.log.error(`${m.id} failed to start`, err);
-        await this.stop();
-        throw new Error(`${m.id} failed to start: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+        this.log.error(`${m.id} failed to start; it is off and the rest runs`, err);
+        continue;
       }
       this.started.push(m);
       this.states.set(m.id, 'running');
@@ -203,8 +201,11 @@ export class Kernel {
     return this.stateStore?.forModule(moduleId) ?? null;
   }
 
-  status(): { id: string; state: ModuleState }[] {
-    return this.mods.map((m) => ({ id: m.id, state: this.states.get(m.id)! }));
+  status(): { id: string; state: ModuleState; why?: string }[] {
+    return this.mods.map((m) => {
+      const why = this.why.get(m.id);
+      return { id: m.id, state: this.states.get(m.id)!, ...(why ? { why } : {}) };
+    });
   }
 
   private cleanUp(id: string) {
@@ -225,7 +226,7 @@ export class Kernel {
           const owners = this.services.list();
           for (const s of this.status()) {
             const prov = owners.filter((o) => o.owner === s.id).map((o) => o.name);
-            out(`  ${s.state.padEnd(8)} ${s.id}${prov.length ? `  (${prov.join(', ')})` : ''}`);
+            out(`  ${s.state.padEnd(8)} ${s.id}${prov.length ? `  (${prov.join(', ')})` : ''}${s.why ? `: ${s.why}` : ''}`);
           }
         },
       },

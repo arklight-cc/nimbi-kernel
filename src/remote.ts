@@ -25,7 +25,6 @@ export interface RemoteModuleOptions {
   id: string;
   configSection?: string;
   provides: readonly string[];
-  needs?: readonly string[];
   wants?: readonly string[];
   /** The file that exports the real module's maker, and the export's name (a function returning the module). */
   entry: string;
@@ -68,7 +67,6 @@ export class RemoteModule implements NimbiModule {
   readonly id: string;
   readonly configSection?: string;
   readonly provides: readonly string[];
-  readonly needs: readonly string[];
   readonly wants?: readonly string[];
   private child: ChildProcess | null = null;
   private stopping = false;
@@ -85,7 +83,6 @@ export class RemoteModule implements NimbiModule {
     this.id = o.id;
     this.configSection = o.configSection;
     this.provides = o.provides;
-    this.needs = o.needs ?? [];
     this.wants = o.wants;
   }
 

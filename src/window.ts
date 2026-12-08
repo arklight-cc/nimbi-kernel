@@ -125,7 +125,6 @@ type Client = {
 export class WindowModule implements NimbiModule {
   readonly id = 'window';
   readonly provides = [] as const;
-  readonly needs = [] as const;
   private server: WebSocketServer | null = null;
   private readonly clients = new Set<Client>();
   /** The last of each sticky event, as sent. */
