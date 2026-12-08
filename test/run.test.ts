@@ -37,6 +37,14 @@ describe('running headless', () => {
     expect(resolvePackage('../../pkg', o)).toBe(join(f.pkg, 'index.mjs'));
     expect(() => resolvePackage('../../nothing', o)).toThrow(/not found/);
     expect(() => resolvePackage('@arklight/not-installed', o)).toThrow(/not installed/);
+    // in development a package is a folder beside the kernel, named without its scope; a subpath from its exports
+    const side = join(f.root, 'side');
+    mkdirSync(join(side, 'nimbi-thing'), { recursive: true });
+    writeFileSync(join(side, 'nimbi-thing', 'package.json'), JSON.stringify({ name: '@arklight/nimbi-thing', exports: { '.': './a.mjs', './kernel': './k.mjs' } }));
+    const b = { ...o, beside: side };
+    expect(resolvePackage('@arklight/nimbi-thing', b)).toBe(join(side, 'nimbi-thing', 'a.mjs'));
+    expect(resolvePackage('@arklight/nimbi-thing/kernel', b)).toBe(join(side, 'nimbi-thing', 'k.mjs'));
+    expect(() => resolvePackage('@arklight/nimbi-thing/nope', b)).toThrow(/no entry point/);
     expect(Object.keys(await loadCatalog(['../../pkg'], o)).sort()).toEqual(['greeter', 'listener']);
     await expect(loadCatalog(['../../pkg', '../../pkg'], o)).rejects.toThrow(/offered by both/);
   });

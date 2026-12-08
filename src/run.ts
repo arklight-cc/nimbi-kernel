@@ -13,31 +13,49 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { promptFor, type Session } from './commands.ts';
+import { BESIDE_KERNEL } from './home.ts';
 import { loadConfigFiles, parseSection, type Plain } from './config.ts';
 import { Kernel, kernelConfigSchema, modulesFromCatalog, type ModuleCatalog, type NimbiModule } from './kernel.ts';
 import { formatLog, LogHub } from './log.ts';
 import { LAUNCH_TOKENS_ENV, WindowModule } from './window.ts';
 
-/** Where a package entry points: a path (from the config folder) or a package name (from the run folder). */
-export function resolvePackage(entry: string, o: { configDir: string; runDir: string }): string {
+/** A package folder's entry point for a subpath ('.' or './kernel'), from its package.json exports (or main). */
+function entryOf(dir: string, sub: string, entry: string): string {
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { exports?: unknown; main?: string };
+  const exp = pkg.exports;
+  const main =
+    typeof exp === 'string'
+      ? sub === '.' ? exp : undefined
+      : exp && typeof exp === 'object' && typeof (exp as Record<string, unknown>)[sub] === 'string'
+        ? ((exp as Record<string, string>)[sub] as string)
+        : sub === '.' ? pkg.main : undefined;
+  if (!main) throw new Error(`package "${entry}" says no entry point (exports "${sub}"${sub === '.' ? ' or main' : ''})`);
+  return resolve(dir, main);
+}
+
+/**
+ * Where a package entry points: a path (from the config folder) or a package name: from the run folder, then
+ * from the kernel's own install, then (in development) a folder of that name beside the kernel
+ * (@arklight/nimbi-llm: nimbi-llm), so a character folder (docs/DESIGN.md §4.3) can name its packages.
+ */
+export function resolvePackage(entry: string, o: { configDir: string; runDir: string; beside?: string }): string {
   if (entry.startsWith('.') || isAbsolute(entry)) {
     const p = resolve(o.configDir, entry);
     if (!existsSync(p)) throw new Error(`package "${entry}" not found at ${p}`);
     if (!statSync(p).isDirectory()) return p;
-    const pkg = JSON.parse(readFileSync(join(p, 'package.json'), 'utf8')) as { exports?: unknown; main?: string };
-    const exp = pkg.exports;
-    const main = typeof exp === 'string' ? exp : exp && typeof exp === 'object' && typeof (exp as Record<string, unknown>)['.'] === 'string' ? ((exp as Record<string, string>)['.'] as string) : pkg.main;
-    if (!main) throw new Error(`package "${entry}" says no entry point (exports "." or main)`);
-    return resolve(p, main);
+    return entryOf(p, '.', entry);
   }
-  // from the run folder first; then from beside the kernel, so a character folder (docs/DESIGN.md §4.3) can
-  // name the packages a distribution installed with it
   for (const from of [join(o.runDir, 'noop.js'), import.meta.url]) {
     try {
       return createRequire(from).resolve(entry);
     } catch {
       // try the next place
     }
+  }
+  const m = /^(?:@[^/]+\/)?([^/@][^/]*)(\/.+)?$/.exec(entry);
+  if (m) {
+    const dir = join(o.beside ?? BESIDE_KERNEL, m[1]!);
+    if (existsSync(join(dir, 'package.json'))) return entryOf(dir, m[2] ? `.${m[2]}` : '.', entry);
   }
   throw new Error(`package "${entry}" is not installed in ${o.runDir}`);
 }
