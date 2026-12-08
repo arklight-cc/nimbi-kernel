@@ -124,5 +124,11 @@ describe('the nimbi home and character folders', () => {
     const all = JSON.parse(lines[0]!) as { name: string; last: boolean; exists: boolean }[];
     expect(all.map((c) => [c.name, c.last, c.exists])).toEqual([['aoi', false, true], ['nimbi', true, true]]);
     expect(await main(['use', 'nobody'], env, say)).toBe(1);
+    // what a new one can be made in
+    lines.length = 0;
+    expect(await main(['langs', '--json'], env, say, B)).toBe(0);
+    const c = JSON.parse(lines[0]!) as { langs: string[]; personas: { name: string; langs: string[] }[] };
+    expect(c.langs).toContain('ja');
+    expect(c.personas.find((x) => x.name === 'nimbi-persona-default')?.langs).toContain('ja');
   });
 });

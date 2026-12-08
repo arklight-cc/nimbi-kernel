@@ -3,17 +3,19 @@
  *
  *   nimbi run [<character>] [--config <dir>] [--data <dir>]   start the core: a listed character, or the current folder
  *   nimbi list [--json]                                        the characters in the nimbi home (--json: one array, for the GUI)
+ *   nimbi langs [--json]                                       the language packs and the personas in each (for making one)
  *   nimbi use <name>                                           marks a character as the one used last (the desktop starts it)
  *   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>] | nimbi new <name> --from <character> [--with-memory]
  *   nimbi add <name> <folder>                                  list a run folder that already exists
  */
-import { addCharacter, characterPath, listCharacters, markUsed, newCharacter, nimbiHome } from './home.ts';
+import { addCharacter, characterPath, languagePacks, listCharacters, markUsed, newCharacter, nimbiHome, personaRepos } from './home.ts';
 import { runHeadless } from './run.ts';
 
 const USAGE = `usage:
   nimbi run [<character>] [--config <dir>] [--data <dir>]   (no character: the current folder, ./config and ./data)
   nimbi list [--json]
   nimbi use <name>
+  nimbi langs [--json]
   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>]   (the language first, then a persona in it)
   nimbi new <name> --from <character> [--with-memory]
   nimbi add <name> <folder>
@@ -81,6 +83,18 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
         });
         say(`made ${p.words[0]} in ${dir}`);
         if (!p.opts.from) say('fill in its .env (keys and tokens) before running it');
+        return 0;
+      }
+      case 'langs': {
+        const p = parse(rest, [], ['json']);
+        const langs = Object.keys(languagePacks(beside)).sort();
+        const personas = personaRepos(beside);
+        if (p.opts.json) {
+          say(JSON.stringify({ langs, personas }));
+          return 0;
+        }
+        if (!langs.length) say('no language packs found beside the kernel');
+        for (const l of langs) say(`${l}: ${personas.filter((x) => x.langs.includes(l)).map((x) => x.name).join(', ') || '(no persona in it)'}`);
         return 0;
       }
       case 'use': {

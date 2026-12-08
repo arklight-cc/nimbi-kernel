@@ -102,6 +102,15 @@ export function personaLanguages(persona: string, beside = BESIDE_KERNEL): { dir
   return { dir, langs };
 }
 
+/** The persona repositories found beside the kernel (folders nimbi-persona-<name>), each with its languages. */
+export function personaRepos(beside = BESIDE_KERNEL): { name: string; dir: string; langs: string[] }[] {
+  if (!existsSync(beside)) return [];
+  return readdirSync(beside)
+    .filter((e) => /^nimbi-persona-[A-Za-z0-9_-]+$/.test(e))
+    .map((e) => ({ name: e, ...personaLanguages(e, beside) }))
+    .filter((p) => p.langs.length > 0);
+}
+
 export type NewCharacter = {
   /** The character's language (a language pack's code, e.g. ja). Needed when made from the template. */
   lang?: string;
