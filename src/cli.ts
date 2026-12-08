@@ -4,17 +4,19 @@
  *   nimbi run [<character>] [--config <dir>] [--data <dir>]   start the core: a listed character, or the current folder
  *   nimbi list [--json]                                        the characters in the nimbi home (--json: one array, for the GUI)
  *   nimbi langs [--json]                                       the language packs and the personas in each (for making one)
+ *   nimbi where <name> [--json]                                its folder, its .env and its persona folder (for the GUI's editors)
  *   nimbi use <name>                                           marks a character as the one used last (the desktop starts it)
  *   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>] | nimbi new <name> --from <character> [--with-memory]
  *   nimbi add <name> <folder>                                  list a run folder that already exists
  */
-import { addCharacter, characterPath, languagePacks, listCharacters, markUsed, newCharacter, nimbiHome, personaRepos } from './home.ts';
+import { addCharacter, characterFiles, characterPath, languagePacks, listCharacters, markUsed, newCharacter, nimbiHome, personaRepos } from './home.ts';
 import { runHeadless } from './run.ts';
 
 const USAGE = `usage:
   nimbi run [<character>] [--config <dir>] [--data <dir>]   (no character: the current folder, ./config and ./data)
   nimbi list [--json]
   nimbi use <name>
+  nimbi where <name> [--json]
   nimbi langs [--json]
   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>]   (the language first, then a persona in it)
   nimbi new <name> --from <character> [--with-memory]
@@ -95,6 +97,14 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
         }
         if (!langs.length) say('no language packs found beside the kernel');
         for (const l of langs) say(`${l}: ${personas.filter((x) => x.langs.includes(l)).map((x) => x.name).join(', ') || '(no persona in it)'}`);
+        return 0;
+      }
+      case 'where': {
+        const p = parse(rest, [], ['json']);
+        if (p.words.length !== 1) throw new Error('where wants one name');
+        const w = characterFiles(characterPath(home, p.words[0]!));
+        if (p.opts.json) say(JSON.stringify({ name: p.words[0], ...w }));
+        else for (const [k, v] of Object.entries(w)) say(`${k}: ${v ?? '(none)'}`);
         return 0;
       }
       case 'use': {

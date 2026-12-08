@@ -13,6 +13,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'smol-toml';
+import { loadConfigFiles } from './config.ts';
 
 export const HOME_ENV = 'NIMBI_HOME';
 
@@ -177,6 +178,17 @@ export function newCharacter(home: string, name: string, o: NewCharacter = {}): 
   list.characters[name] = { path: dir };
   writeCharacters(home, list);
   return dir;
+}
+
+/**
+ * A character's files the GUI may edit: its folder, its .env, and its persona folder (the brain's [persona] dir,
+ * from its config; a relative one is from the folder, as the core runs there), with the language pack's.
+ */
+export function characterFiles(folder: string): { path: string; env: string; persona: string; langDir: string | null } {
+  const cfg = loadConfigFiles(join(folder, 'config')) as { persona?: { dir?: unknown; langDir?: unknown } };
+  const dir = typeof cfg.persona?.dir === 'string' ? cfg.persona.dir : join('..', 'nimbi-persona-default', 'en');
+  const lang = typeof cfg.persona?.langDir === 'string' ? cfg.persona.langDir : null;
+  return { path: folder, env: join(folder, '.env'), persona: resolve(folder, dir), langDir: lang ? resolve(folder, lang) : null };
 }
 
 /** name, folder and whether it was used last, for `nimbi list` and the GUI. */

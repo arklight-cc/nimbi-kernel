@@ -130,5 +130,11 @@ describe('the nimbi home and character folders', () => {
     const c = JSON.parse(lines[0]!) as { langs: string[]; personas: { name: string; langs: string[] }[] };
     expect(c.langs).toContain('ja');
     expect(c.personas.find((x) => x.name === 'nimbi-persona-default')?.langs).toContain('ja');
+    // where its files are, for the GUI's editors
+    lines.length = 0;
+    expect(await main(['where', 'aoi', '--json'], env, say)).toBe(0);
+    const w = JSON.parse(lines[0]!) as { path: string; env: string; persona: string };
+    expect(w.env).toBe(join(w.path, '.env'));
+    expect(w.persona).toBe(join(B, 'nimbi-persona-default', 'ja'));
   });
 });
