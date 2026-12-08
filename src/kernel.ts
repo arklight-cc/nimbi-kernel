@@ -147,6 +147,8 @@ export class Kernel {
     const { order } = orderModules(this.mods);
     this.stateStore ??= await StateStore.open(join(this.opts.dataRoot, 'state.db'));
     const store = this.stateStore;
+    // how many, so a front end can show how far the start is (each then logs started or failed to start)
+    this.log.info(`starting ${order.length} modules`);
     for (const m of order) {
       this.states.set(m.id, 'starting');
       const dataDir = join(this.opts.dataRoot, m.id);
