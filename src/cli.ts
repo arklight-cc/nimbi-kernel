@@ -5,11 +5,12 @@
  *   nimbi list [--json]                                        the characters in the nimbi home (--json: one array, for the GUI)
  *   nimbi langs [--json]                                       the language packs and the personas in each (for making one)
  *   nimbi where <name> [--json]                                its folder, its .env and its persona folder (for the GUI's editors)
+ *   nimbi config <name> [--set-local <json>]                   its config/default.toml and local.toml as JSON; or local.toml written from JSON
  *   nimbi use <name>                                           marks a character as the one used last (the desktop starts it)
  *   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>] | nimbi new <name> --from <character> [--with-memory]
  *   nimbi add <name> <folder>                                  list a run folder that already exists
  */
-import { addCharacter, characterFiles, characterPath, languagePacks, listCharacters, markUsed, newCharacter, nimbiHome, personaRepos } from './home.ts';
+import { addCharacter, characterConfig, characterFiles, characterPath, languagePacks, listCharacters, markUsed, newCharacter, nimbiHome, personaRepos, writeLocalConfig } from './home.ts';
 import { runHeadless } from './run.ts';
 
 const USAGE = `usage:
@@ -17,6 +18,7 @@ const USAGE = `usage:
   nimbi list [--json]
   nimbi use <name>
   nimbi where <name> [--json]
+  nimbi config <name> [--set-local <json>]   (shows default and local as JSON; --set-local writes local.toml)
   nimbi langs [--json]
   nimbi new <name> --lang <code> [--persona <repo>] [--template <dir>]   (the language first, then a persona in it)
   nimbi new <name> --from <character> [--with-memory]
@@ -105,6 +107,18 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env,
         const w = characterFiles(characterPath(home, p.words[0]!));
         if (p.opts.json) say(JSON.stringify({ name: p.words[0], ...w }));
         else for (const [k, v] of Object.entries(w)) say(`${k}: ${v ?? '(none)'}`);
+        return 0;
+      }
+      case 'config': {
+        const p = parse(rest, ['set-local'], []);
+        if (p.words.length !== 1) throw new Error('config wants one name');
+        const dir = characterPath(home, p.words[0]!);
+        if (typeof p.opts['set-local'] === 'string') {
+          writeLocalConfig(dir, JSON.parse(p.opts['set-local']));
+          say(`wrote ${p.words[0]}'s config/local.toml`);
+          return 0;
+        }
+        say(JSON.stringify(characterConfig(dir)));
         return 0;
       }
       case 'use': {

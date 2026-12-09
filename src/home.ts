@@ -201,3 +201,27 @@ export function listCharacters(home: string): { name: string; path: string; last
     exists: existsSync(c.path) && statSync(c.path).isDirectory(),
   }));
 }
+
+/**
+ * A character's config for the GUI's editor: config/default.toml and config/local.toml apart (the core reads
+ * local.toml on top of default.toml), as plain values.
+ */
+export function characterConfig(folder: string): { dir: string; default: Record<string, unknown>; local: Record<string, unknown> } {
+  const dir = join(folder, 'config');
+  const read = (f: string) => (existsSync(join(dir, f)) ? (parse(readFileSync(join(dir, f), 'utf8')) as Record<string, unknown>) : {});
+  return { dir, default: read('default.toml'), local: read('local.toml') };
+}
+
+/**
+ * Writes a character's config/local.toml from plain values (what the GUI's editor changed from default.toml).
+ * The file before is kept as local.toml.before; its comments are not carried over.
+ */
+export function writeLocalConfig(folder: string, local: unknown): void {
+  if (!local || typeof local !== 'object' || Array.isArray(local)) throw new Error('the local config is one object');
+  const dir = join(folder, 'config');
+  if (!existsSync(dir)) throw new Error(`${dir} does not exist`);
+  const text = Object.keys(local).length ? `${stringify(local)}\n` : '';
+  const file = join(dir, 'local.toml');
+  if (existsSync(file)) writeFileSync(join(dir, 'local.toml.before'), readFileSync(file));
+  writeFileSync(file, text);
+}

@@ -136,5 +136,16 @@ describe('the nimbi home and character folders', () => {
     const w = JSON.parse(lines[0]!) as { path: string; env: string; persona: string };
     expect(w.env).toBe(join(w.path, '.env'));
     expect(w.persona).toBe(join(B, 'nimbi-persona-default', 'ja'));
+    // its config for the GUI's editor: default and local apart, local written from JSON (the one before kept)
+    lines.length = 0;
+    expect(await main(['config', 'aoi', '--set-local', JSON.stringify({ talk: { historyChars: 900 }, llm: { active: 'x', providers: { x: { model: 'm' } } } })], env, say)).toBe(0);
+    expect(await main(['config', 'aoi', '--set-local', JSON.stringify({ talk: { historyChars: 800 } })], env, say)).toBe(0);
+    lines.length = 0;
+    expect(await main(['config', 'aoi'], env, say)).toBe(0);
+    const cf = JSON.parse(lines[0]!) as { dir: string; default: { kernel: unknown }; local: unknown };
+    expect(cf.default.kernel).toBeTruthy();
+    expect(cf.local).toEqual({ talk: { historyChars: 800 } });
+    expect(readFileSync(join(cf.dir, 'local.toml.before'), 'utf8')).toContain('model = "m"');
+    expect(await main(['config', 'aoi', '--set-local', '[1]'], env, say)).toBe(1);
   });
 });
