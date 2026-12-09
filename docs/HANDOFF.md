@@ -255,6 +255,8 @@ nimbi, a base for AI characters (design: `docs/DESIGN.md`). This handoff covers 
 
 - 2026-12-09 (the owner): **her size from the GUI's settings.** Settings, under her rows: アバターの大きさ, the tray's small / medium / large and a slider between 45% and 180% of medium (0.5 to 2 of the screen's height), applied when the slider is let go; she keeps her right edge and her waist on the screen's bottom (as the tray's sizes). Inside the GUI it sets the size she has when she goes out. Seen in the built-in browser, light and night, with a made-up desktop; not yet tried in the app.
 
+- 2026-12-09 (the owner: not needed): **her sleep state is off the home.** The pill at the top shows only while the core is not connected (つないでいます…); sleep and wake stay a row in the settings. The home is not redesigned in Stitch (only the new screens are).
+
 - **Step 5 is done.** The measuring tools go with step 6, which is the measuring: the memory eval sets (`memory:eval`, `memory:long`, `memory:midterm`, `memory:review`, `memory:years`, `memory:history`, `memory:topics`, `memory:diary`, `memory:length`, `memory:feeling`, `memory:relation`), `dialogue:through`, `dialogue:proactive`, `tts:check`, `stt:bench`, `embed:bench`. They need Japanese material, so they go with the brain (its eval sets, §6) or the language pack.
 - Commands keep the Linux rule for backslashes (decided with the owner 2026-11-24): outside quotes `\` escapes the next character, so Windows paths are written in quotes (`'C:\x\y'`) or with `/`.
 - `config set` is not made (decided with the owner 2026-11-24): the config is changed in the files, then `restart`. `config get` only shows it.
