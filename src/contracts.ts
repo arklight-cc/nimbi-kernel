@@ -192,8 +192,26 @@ export interface LlmProvider {
   listModels(signal?: AbortSignal): Promise<string[]>;
 }
 
-/** dialogue: what the character says. extract: background work (memory, judgements). */
-export type LlmRole = 'dialogue' | 'extract';
+/**
+ * dialogue: what the character says. extract: background work (memory, judgements).
+ * The jobs under them can each be given their own model; a job not given one uses its group's:
+ * under dialogue talk (replies in a call), text (replies in text), initiative (speaking first), judge (whether to
+ * speak first or send one more message), alone (her time alone), dream; under extract memory (extracting and
+ * organizing memories, closeness), diary.
+ */
+export type LlmRole = 'dialogue' | 'extract' | LlmJob;
+export type LlmJob = 'talk' | 'text' | 'initiative' | 'judge' | 'alone' | 'dream' | 'memory' | 'diary';
+/** Which group each job falls back to. */
+export const LLM_JOBS: Record<LlmJob, 'dialogue' | 'extract'> = {
+  talk: 'dialogue',
+  text: 'dialogue',
+  initiative: 'dialogue',
+  judge: 'dialogue',
+  alone: 'dialogue',
+  dream: 'dialogue',
+  memory: 'extract',
+  diary: 'extract',
+};
 
 export interface LlmService {
   forRole(role: LlmRole): LlmProvider;

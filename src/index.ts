@@ -3,6 +3,7 @@ export * from './child.ts';
 export * from './commands.ts';
 export * from './config.ts';
 export type * from './contracts.ts';
+export { LLM_JOBS } from './contracts.ts';
 export * from './home.ts';
 export * from './kernel.ts';
 export * from './log.ts';
