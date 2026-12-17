@@ -369,6 +369,12 @@ export interface SpeechEvents {
    * about every 60 ms while she speaks, and 0 once when she stops.
    */
   'speech.level': { level: number };
+  /**
+   * Her voice as it goes out, 16 kHz mono in -1..1 (the same format as voice.audio), one 20 ms frame at a time
+   * while she speaks. at: performance.now() when the frame was taken. For listeners that need both voices
+   * (turn-taking models); nothing is sent while she is quiet.
+   */
+  'speech.audio': { samples: Float32Array; at: number };
 }
 
 export interface SpeechService {
