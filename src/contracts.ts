@@ -403,4 +403,48 @@ export interface BodyEvents {
   /** The feeling she shows now: one of the character's own words (its persona's moods), as she says it. */
   'body.feeling': { feeling: string };
   'body.state': { state: BodyState };
+  /**
+   * How she should look now, about 60 times a second: what a motion module (nimbi-motion) works out from the
+   * events above and the body pages (nimbi-body) follow and draw. No model format in it.
+   */
+  'body.pose': Pose;
+}
+
+/** Turns in degrees: yaw (positive: to her left), pitch (positive: down), roll (positive: tilted to her left). */
+export type Turn = { yaw: number; pitch: number; roll: number };
+
+/** A pose: the body.pose event. */
+export interface Pose {
+  /** How open the mouth is, 0 to 1. */
+  mouth: number;
+  /** Expressions by the model's own names, 0 to 1 each (during a change, the old one fading and the new one rising). */
+  expressions: Readonly<Record<string, number>>;
+  /** How closed the eyes are, 0 (open) to 1 (shut): blinking, drowsy lids, sleep. */
+  eyesClosed: number;
+  /** Where the eyes look, -1 to 1 each way (x positive: to her left, as seen facing her: your right; y positive: up). */
+  gaze: { x: number; y: number };
+  head: Turn;
+  /** The upper body (swaying, moving her weight). */
+  body: Turn;
+  /**
+   * The whole avatar in its frame: moved by x and y (of the frame's height; x positive: screen right, y positive:
+   * down) and tilted by roll (degrees, positive: to her left), about the point pivot of the way down the
+   * frame's middle (0: top, 1: bottom).
+   */
+  whole: { x: number; y: number; roll: number; pivot: number };
+  /** Arms: -1 (down) to 1 (up), 0 resting, each side. */
+  arms: { left: number; right: number };
+  /** Shoulders raised, 0 to 1. */
+  shoulders: number;
+  /** Breathing, 0 to 1 and back (in and out). */
+  breath: number;
+  state: BodyState;
+  /** The owner is speaking (she is listening). */
+  listening: boolean;
+  /** She is speaking. */
+  speaking: boolean;
+  /** After the owner finished and before she speaks. */
+  thinking: boolean;
+  /** Whether she is there to be seen (not when away). */
+  visible: boolean;
 }
