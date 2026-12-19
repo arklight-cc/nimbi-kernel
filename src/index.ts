@@ -2,6 +2,7 @@ export * from './bus.ts';
 export * from './child.ts';
 export * from './commands.ts';
 export * from './config.ts';
+export * from './expr.ts';
 export type * from './contracts.ts';
 export { LLM_JOBS } from './contracts.ts';
 export * from './home.ts';

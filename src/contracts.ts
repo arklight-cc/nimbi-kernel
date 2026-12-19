@@ -404,8 +404,9 @@ export interface BodyEvents {
   'body.feeling': { feeling: string };
   'body.state': { state: BodyState };
   /**
-   * How she should look now, about 60 times a second: what a motion module (nimbi-motion) works out from the
-   * events above and the body pages (nimbi-body) follow and draw. No model format in it.
+   * How she should look now, about 60 times a second: what a motion module (nimbi-motion, nimbi-sway) works out
+   * and the body pages (nimbi-body) follow and draw. No model format in it. With more than one module sending,
+   * each names itself in `source` and the body page follows the one its settings rank first.
    */
   'body.pose': Pose;
 }
@@ -447,4 +448,6 @@ export interface Pose {
   thinking: boolean;
   /** Whether she is there to be seen (not when away). */
   visible: boolean;
+  /** Which module sent it ("motion", "sway", ...), for the body page to choose by. */
+  source?: string;
 }
