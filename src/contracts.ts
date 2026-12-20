@@ -375,6 +375,14 @@ export interface SpeechEvents {
    * (turn-taking models); nothing is sent while she is quiet.
    */
   'speech.audio': { samples: Float32Array; at: number };
+  /**
+   * A sentence went into the playback queue, before it plays: its whole sound (16 kHz mono in -1..1, any pause
+   * before it included), when it is due to start (performance.now(), from what is queued ahead of it) and how
+   * long it is. For listeners that work from her voice ahead of time (a motion model reads it before it is heard).
+   */
+  'speech.queued': { samples: Float32Array; startsAt: number; durationMs: number };
+  /** Queued sound from at (performance.now()) on will not play (stopped, or only the current sentence finished). */
+  'speech.cut': { at: number };
 }
 
 export interface SpeechService {
