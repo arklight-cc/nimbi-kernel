@@ -422,6 +422,9 @@ export interface BodyEvents {
 /** Turns in degrees: yaw (positive: to her left), pitch (positive: down), roll (positive: tilted to her left). */
 export type Turn = { yaw: number; pitch: number; roll: number };
 
+/** One brow, -1 to 1 each (see Pose.brows). */
+export type Brow = { y: number; angle: number; form: number };
+
 /** A pose: the body.pose event. */
 export interface Pose {
   /** How open the mouth is, 0 to 1. */
@@ -432,6 +435,18 @@ export interface Pose {
   eyesClosed: number;
   /** Where the eyes look, -1 to 1 each way (x positive: to her left, as seen facing her: your right; y positive: up). */
   gaze: { x: number; y: number };
+  /**
+   * The eyes' smile (the lower lids pushed up, as in a laugh), 0 to 1 each side. Left out: the body's own (its
+   * expressions, if any); the same for brows and mouthForm.
+   */
+  eyeSmile?: { left: number; right: number };
+  /**
+   * The brows, each side: y raised (1) or lowered (-1), angle (-1 to 1, positive: inner ends up), form (-1 to 1,
+   * the curve of the brow; 0 plain). As the speech-to-motion engine (nimbi-sway) sends them.
+   */
+  brows?: { left: Brow; right: Brow };
+  /** The mouth's shape, -1 to 1: 1 the corners up (a smile), -1 down, 0 plain. */
+  mouthForm?: number;
   head: Turn;
   /** The upper body (swaying, moving her weight). */
   body: Turn;
