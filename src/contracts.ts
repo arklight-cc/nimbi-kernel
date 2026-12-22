@@ -215,6 +215,11 @@ export const LLM_JOBS: Record<LlmJob, 'dialogue' | 'extract'> = {
 
 export interface LlmService {
   forRole(role: LlmRole): LlmProvider;
+  /**
+   * The model for replies to one person, or null when none is set for them (then the job's is used). who: 'owner',
+   * a person's id, or 'others' (anyone but the owner; also when several people are answered at once).
+   */
+  forPerson?(who: string): LlmProvider | null;
 }
 
 // ---------- embed: text embeddings ----------
