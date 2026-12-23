@@ -39,6 +39,7 @@ nimbi-desktop
 | [nimbi-tts](https://github.com/arklight-cc/nimbi-tts) | Speech synthesis |
 | [nimbi-audio-out](https://github.com/arklight-cc/nimbi-audio-out) | Playback mixing |
 | [nimbi-motion](https://github.com/arklight-cc/nimbi-motion) | How she moves, worked out from her events |
+| [nimbi-sway](https://github.com/arklight-cc/nimbi-sway) | How she moves, from the voices instead (runs a separate engine program; optional) |
 | [nimbi-discord](https://github.com/arklight-cc/nimbi-discord) | Discord voice and text |
 
 **Words and character** (no code dependency)
