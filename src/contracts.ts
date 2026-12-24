@@ -40,6 +40,11 @@ export interface VoiceEvents {
   /** Joined a call, or came back after a reconnect (rejoin: true). */
   'voice.joined': { channelId: string; rejoin: boolean };
   'voice.left': { channelId: string; reason: VoiceLeaveReason };
+  /**
+   * How long her voice travels before it is heard on this PC: out to the call's server and back (ms, measured by
+   * the driver, the middle of the last few). When first known, and when it has changed.
+   */
+  'voice.delay': { ms: number };
   /** Someone moved this bot to another call. */
   'voice.moved': { from: string; to: string };
   /** The owner joined, left or moved between calls (null = not in a call). */
@@ -401,6 +406,11 @@ export interface SpeechEvents {
    * long it is. For listeners that work from her voice ahead of time (a motion model reads it before it is heard).
    */
   'speech.queued': { samples: Float32Array; startsAt: number; durationMs: number };
+  /**
+   * How long after the core sends her voice it is heard on this PC (ms): the call's own delay (voice.delay) and
+   * what is set for the rest (the `heard` command). A body is drawn this much later, or her mouth is early.
+   */
+  'speech.heard': { afterMs: number };
   /** Queued sound from at (performance.now()) on will not play (stopped, or only the current sentence finished). */
   'speech.cut': { at: number };
 }

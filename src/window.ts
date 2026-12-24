@@ -47,7 +47,7 @@ export const windowConfigSchema = z
     /** Events never sent (sound comes 50 times a second and is not JSON). */
     skip: z.array(z.string()).default(['voice.audio', 'voice.other']),
     /** Events whose last one is sent at once to a connection that starts following them (how she is now). */
-    sticky: z.array(z.string()).default(['body.state', 'body.feeling']),
+    sticky: z.array(z.string()).default(['body.state', 'body.feeling', 'speech.heard']),
     /** Seconds to say hello after connecting. */
     helloSec: z.number().positive().default(5),
     maxClients: z.number().int().positive().default(8),

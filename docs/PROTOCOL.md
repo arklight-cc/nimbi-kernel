@@ -86,7 +86,7 @@ For a body, this is all it needs (kernel contracts, whatever character runs):
 | `body.state` | `state`: `awake`, `drowsy` (dozing, just woken), `asleep`, or `away` (in bed, not there) |
 | `hear.start`, `hear.stop` | the owner started and stopped speaking (she is listening) |
 
-`body.state` and `body.feeling` are sticky: the last one is sent as soon as a connection starts following
+`body.state`, `body.feeling` and `speech.heard` are sticky: the last one is sent as soon as a connection starts following
 it, so a body that connects late shows how she is now (`[window] sticky`).
 
 ## Commands
