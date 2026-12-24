@@ -117,6 +117,21 @@ describe('the window', () => {
     c.ws.close();
   });
 
+  it('tells a late GUI about the call in the order it went, so it ends with how it is now', async () => {
+    const { w } = await boot();
+    const bus = kernel!.bus as unknown as { emit(name: string, data: unknown): void };
+    bus.emit('voice.joined', { channelId: 'a', rejoin: false });
+    bus.emit('voice.left', { channelId: 'a', reason: 'asked' });
+    bus.emit('voice.joined', { channelId: 'b', rejoin: false });
+    const c = await connect(w.port);
+    c.send({ type: 'hello', version: 1, token: BODY });
+    await c.until(() => c.got.some((m) => m.type === 'welcome'));
+    c.send({ type: 'subscribe', events: ['voice.joined', 'voice.left'] });
+    await c.until(() => c.got.filter((m) => m.type === 'event').length === 2);
+    expect(c.got.filter((m) => m.type === 'event')).toMatchObject([{ name: 'voice.left' }, { name: 'voice.joined', data: { channelId: 'b' } }]);
+    c.ws.close();
+  });
+
   it('a token with observe only: events yes, other commands no', async () => {
     const { w } = await boot();
     const c = await connect(w.port);

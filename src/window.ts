@@ -47,7 +47,7 @@ export const windowConfigSchema = z
     /** Events never sent (sound comes 50 times a second and is not JSON). */
     skip: z.array(z.string()).default(['voice.audio', 'voice.other']),
     /** Events whose last one is sent at once to a connection that starts following them (how she is now). */
-    sticky: z.array(z.string()).default(['body.state', 'body.feeling', 'speech.heard']),
+    sticky: z.array(z.string()).default(['body.state', 'body.feeling', 'speech.heard', 'voice.joined', 'voice.left']),
     /** Seconds to say hello after connecting. */
     helloSec: z.number().positive().default(5),
     maxClients: z.number().int().positive().default(8),
@@ -271,6 +271,8 @@ export class WindowModule implements NimbiModule {
       let json: string | null = null;
       if (sticky) {
         json = eventJson(data);
+        // (put last: they are told in the order they came, so voice.joined and voice.left end with how it is now)
+        this.last.delete(name);
         if (json.length <= MAX_EVENT_BYTES) this.last.set(name, `{"type":"event","name":${JSON.stringify(name)},"at":${Date.now()},"data":${json}}`);
       }
       for (const c of this.clients) {
