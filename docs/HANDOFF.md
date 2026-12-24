@@ -305,6 +305,7 @@ Porting order is `docs/DESIGN.md` §9 (2026-11-28, the owner: the GUI and bodies
 
 ## Open
 
+- **To look at once some waits are kept (2026-12-25, the owner: put it on the list to check later):** does `src/waits.ts` in nimbi-brain pick the wrong earlier waits in real calls? Known weak spots: with 4 or fewer kept, errands of another kind are shown too (a dog's walk was followed up at 15 min); likeness goes by the words (「お手洗い借りる」 was nearer to 「お皿洗ってくる」 than to 「トイレ」). Look at how many are kept (the log says so at each: `they had her waiting ... (n such waits kept)`), which were picked, and whether she spoke too early or too late. If it picks wrongly, an idea, not decided: the model names the errand in a word or two when a wait is kept (no fixed list), and the same errand's come first; about one call more per wait.
 - License: decided 2026-12-02 (below).
 - npm org `@arklight` is free as of 2026-11-24 and not yet reserved.
 - The GitHub org domain verification for arklight.cc is not done yet.
