@@ -95,6 +95,21 @@ export interface TurnService {
   complete(audio: Float32Array): Promise<number>;
 }
 
+// ---------- voices: how the two voices of a call sound now ----------
+
+/**
+ * What a model that listens to both voices at once (the owner's and hers) makes of the last seconds: numbers for
+ * other models to learn from, not a verdict. Only comparable within one model.
+ */
+export type VoicesState = { state: Float32Array; at: number };
+
+export interface VoicesService {
+  /** The model's name (what is learned from its numbers is only good for the same one). */
+  readonly model: string;
+  /** The newest numbers and the time they are for (performance.now()); null while there are none (not in a call, still loading). */
+  latest(): VoicesState | null;
+}
+
 // ---------- stt: speech recognition ----------
 
 /** What one recognition returns. emotion and event come from models that tell them (SenseVoice). */
