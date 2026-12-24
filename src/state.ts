@@ -21,6 +21,10 @@ export interface KeptState {
   adopt<T>(key: string, file: string): T | undefined;
 }
 
+/** SQLite's result codes for a damaged file. */
+const CORRUPT = 11;
+const NOT_A_DATABASE = 26;
+
 export class StateStore {
   private constructor(private readonly db: DatabaseSync) {
     db.exec(`CREATE TABLE IF NOT EXISTS state (
@@ -32,7 +36,8 @@ export class StateStore {
     )`);
   }
 
-  static async open(path: string): Promise<StateStore> {
+  /** Opens it. A damaged file is set aside (onDamaged is told its new name) and a new one begun: she starts all the same. */
+  static async open(path: string, onDamaged?: (kept: string, why: string) => void): Promise<StateStore> {
     // silence only SQLite's "experimental" warning
     const emit = process.emitWarning;
     process.emitWarning = ((w: string | Error, ...rest: unknown[]) => {
@@ -48,9 +53,30 @@ export class StateStore {
       process.emitWarning = emit;
     }
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-    const db = new mod.DatabaseSync(path);
-    db.exec('PRAGMA journal_mode = WAL;');
-    return new StateStore(db);
+    const open = () => {
+      const db = new mod.DatabaseSync(path);
+      try {
+        db.exec('PRAGMA journal_mode = WAL;');
+        const found = Object.values((db.prepare('PRAGMA quick_check(1)').get() ?? {}) as Record<string, unknown>)[0];
+        if (found !== 'ok') throw Object.assign(new Error(String(found)), { errcode: CORRUPT });
+        return new StateStore(db);
+      } catch (e) {
+        db.close();
+        throw e;
+      }
+    };
+    try {
+      return open();
+    } catch (e) {
+      // only a damaged file: one another program holds is not touched
+      const code = (e as { errcode?: number }).errcode;
+      if (path === ':memory:' || (code !== CORRUPT && code !== NOT_A_DATABASE)) throw e;
+      const kept = `${path}.damaged-${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}`;
+      renameSync(path, kept);
+      for (const ext of ['-wal', '-shm']) if (existsSync(path + ext)) renameSync(path + ext, kept + ext);
+      onDamaged?.(kept, e instanceof Error ? e.message : String(e));
+      return open();
+    }
   }
 
   /** The keys of one module. */

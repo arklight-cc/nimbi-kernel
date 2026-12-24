@@ -87,6 +87,35 @@ describe('running headless', () => {
     expect(text).not.toContain('hi nobody');
   });
 
+  it('restart with a mistake in the config: says what, and she goes on running', async () => {
+    const f = folder('[kernel]\npackages = ["../../pkg"]\n\n[greeter]\nwho = "you"\n');
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let text = '';
+    output.on('data', (b) => (text += b));
+    const run = runHeadless({ runDir: f.run, input, output });
+    const until = async (re: RegExp) => {
+      for (let i = 0; i < 500 && !re.test(text); i++) await new Promise((r) => setTimeout(r, 10));
+      expect(text).toMatch(re);
+    };
+    await until(/ready: type help/);
+    writeFileSync(join(f.run, 'config', 'local.toml'), '[greeter]\nwho = me\n');
+    input.write('restart\n');
+    await until(/not restarted, she goes on as she is/);
+    text = '';
+    input.write('config get greeter\n');
+    await until(/greeter\.who = "you"/);
+    expect(text).not.toMatch(/stopped/);
+    writeFileSync(join(f.run, 'config', 'local.toml'), '[greeter]\nwho = "me"\n');
+    input.write('restart\n');
+    await until(/restarted/);
+    text = '';
+    input.write('config get greeter\n');
+    await until(/greeter\.who = "me"/);
+    input.write('exit\n');
+    await run;
+  });
+
   it('config get shows the config with secrets hidden; restart reads it again; shutdown stops', async () => {
     const f = folder('[kernel]\npackages = ["../../pkg"]\n\n[greeter]\nwho = "you"\napiKey = "abc"\n');
     const input = new PassThrough();

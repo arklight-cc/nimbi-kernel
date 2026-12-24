@@ -145,7 +145,9 @@ export class Kernel {
    */
   async start(): Promise<void> {
     const { order } = orderModules(this.mods);
-    this.stateStore ??= await StateStore.open(join(this.opts.dataRoot, 'state.db'));
+    this.stateStore ??= await StateStore.open(join(this.opts.dataRoot, 'state.db'), (kept, why) =>
+      this.log.error(`state.db is damaged (${why}): set aside as ${kept}, and what was kept in it (whether she sleeps, her usual places) begins anew. Memory is not in it`),
+    );
     const store = this.stateStore;
     // how many, so a front end can show how far the start is (each then logs started or failed to start)
     this.log.info(`starting ${order.length} modules`);

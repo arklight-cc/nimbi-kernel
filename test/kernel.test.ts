@@ -1,4 +1,4 @@
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -260,6 +260,21 @@ describe('LogHub', () => {
 });
 
 describe('state', () => {
+  it('a damaged state.db is set aside and a new one begun; everything starts', async () => {
+    const root = dataRoot();
+    writeFileSync(join(root, 'state.db'), 'not a database at all '.repeat(400));
+    let kept: unknown = 'x';
+    const m: NimbiModule = { id: 'm', provides: [], start: async (ctx) => { kept = ctx.state.get('a'); ctx.state.set('a', 1); }, stop: async () => {} };
+    const k = new Kernel({ config: {}, dataRoot: root });
+    k.add(m);
+    await k.start();
+    expect(k.status()[0]).toMatchObject({ state: 'running' });
+    expect(kept).toBeUndefined();
+    expect(readdirSync(root).some((f) => f.startsWith('state.db.damaged-'))).toBe(true);
+    expect(k.logs.recent().some((r) => r.level === 'error' && r.msg.includes('state.db is damaged'))).toBe(true);
+    await k.stop();
+  });
+
   it('each module keeps its own keys in state.db, kept over a restart; an old JSON file is taken over once', async () => {
     const root = dataRoot();
     const seen: unknown[] = [];

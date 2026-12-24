@@ -24,7 +24,7 @@ const frames = new Map<number, (f: Buffer | null) => void>();
 const execs = new Map<number, (r: { lines: { err: boolean; line: string }[]; code: number }) => void>();
 let commandList: CommandSpec[] = [];
 let spec: Record<string, RemoteServiceSpec> = {};
-let clockEvents: readonly string[] = [];
+
 let nextId = 1;
 const lastMirror = new Map<string, string>();
 
@@ -63,10 +63,7 @@ function context(config: unknown, dataDir: string): ModuleContext {
   const bus = {
     emit: (name: string, payload: unknown) => {
       pushMirrors();
-      let p = payload;
-      // on a clock the core can read: ms since 1970 (the core takes its own timeOrigin away)
-      if (clockEvents.includes(name) && p && typeof p === 'object' && typeof (p as { at?: unknown }).at === 'number') p = { ...(p as object), at: (p as { at: number }).at + performance.timeOrigin };
-      send({ t: 'emit', name, payload: p });
+      send({ t: 'emit', name, payload }); // (its times by this process's clock: the core moves them onto its own)
     },
     on: (name: string, fn: (p: unknown) => void) => {
       const l = listeners.get(name) ?? [];
@@ -117,7 +114,7 @@ process.on('message', async (m: ToChild) => {
   switch (m.t) {
     case 'init': {
       spec = m.spec;
-      clockEvents = m.clockEvents;
+
       try {
         const make = (await import(pathToFileURL(entry!).href))[exportName!] as () => NimbiModule;
         mod = make();
@@ -178,6 +175,9 @@ process.on('message', async (m: ToChild) => {
       done?.(m.frame ? Buffer.from(m.frame.buffer, m.frame.byteOffset, m.frame.byteLength) : null);
       return;
     }
+    case 'clock':
+      send({ t: 'clock', at: m.at, here: performance.now() });
+      return;
     case 'commands':
       commandList = m.list as CommandSpec[];
       return;

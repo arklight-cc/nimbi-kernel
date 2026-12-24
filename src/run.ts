@@ -149,7 +149,11 @@ export async function runHeadless(o: RunOptions): Promise<void> {
   /** A restart or shutdown asked from elsewhere (the window): done at once, not after a typed line. */
   let kick: (() => void) | null = null;
 
-  const boot = async (): Promise<Kernel> => {
+  /** The next kernel, ready to start (restart). */
+  let next: Kernel | null = null;
+
+  /** A kernel from the config files, not started: what is wrong in them is thrown here, with the old one still running. */
+  const prepare = async (): Promise<Kernel> => {
     const config = loadConfigFiles(configDir);
     const k = new Kernel({ config, dataRoot, logs });
     k.commands.register(
@@ -157,7 +161,12 @@ export async function runHeadless(o: RunOptions): Promise<void> {
         name: 'restart',
         summary: 'stop every module, read the config again and start them again',
         permission: 'admin',
-        run: ({ out: say, session }) => {
+        run: async ({ out: say, session }) => {
+          try {
+            next = await prepare();
+          } catch (e) {
+            throw new Error(`not restarted, she goes on as she is: ${e instanceof Error ? e.message : String(e)}`);
+          }
           after = 'restart';
           say('restarting');
           if (session !== TERMINAL) setTimeout(() => kick?.(), 100);
@@ -197,10 +206,10 @@ export async function runHeadless(o: RunOptions): Promise<void> {
     k.add(...(await modulesFromConfig(config, { configDir, runDir })));
     // the window, when the config turns it on (docs/PROTOCOL.md)
     if ((config.window as { enabled?: unknown } | undefined)?.enabled === true || process.env[LAUNCH_TOKENS_ENV]) k.add(new WindowModule(k.config.name));
-    await k.start();
     return k;
   };
-  let kernel = await boot();
+  let kernel = await prepare();
+  await kernel.start();
 
   // the terminal holds admin, so it ends in # as on Linux
   const promptNow = () => promptFor('nimbi', kernel.config.name, TERMINAL);
@@ -237,10 +246,10 @@ export async function runHeadless(o: RunOptions): Promise<void> {
     rl.on('close', () => {
       ended = true;
       lines.push('exit');
-      void next();
+      void work();
     });
     let busy = false;
-    const next = async () => {
+    const work = async () => {
       if (busy) return;
       busy = true;
       while ((lines.length || after) && !closing) {
@@ -263,12 +272,16 @@ export async function runHeadless(o: RunOptions): Promise<void> {
         if (then === 'restart') {
           await kernel.stop();
           try {
-            kernel = await boot();
+            const k = next ?? (await prepare());
+            next = null;
+            await k.start();
+            kernel = k;
             rl.setPrompt(promptNow());
             write('restarted');
           } catch (e) {
             // the old kernel is stopped already: nothing is left to run
-            write(`cannot start again: ${e instanceof Error ? e.message : String(e)}`);
+            logs.logger('kernel').error('cannot start again', e);
+            process.exitCode = 1;
             await finish();
             break;
           }
@@ -279,10 +292,10 @@ export async function runHeadless(o: RunOptions): Promise<void> {
     };
     rl.on('line', (l) => {
       lines.push(l);
-      void next();
+      void work();
     });
     kick = () => {
-      if (!busy && after) void next();
+      if (!busy && after) void work();
     };
   });
   write(`${promptNow().trim().replace(/[$#]$/, '')} ready: type help for the commands, exit to stop`);

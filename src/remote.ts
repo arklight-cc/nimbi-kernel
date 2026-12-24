@@ -4,13 +4,15 @@
  * over Node's IPC channel (about 0.2 ms each way, measured 2026-12-02):
  *
  * - the module's events come out on the core's bus (times taken with performance.now are moved onto the
- *   core's clock for the events named in `clockEvents`); the events it listens for go in;
+ *   core's clock for the events named in `clockEvents`, by how far apart the two were when it started: the
+ *   PC's clock can have been set right between the two starts); the events it listens for go in;
  * - the services it provides are stood in for by objects made from `spec`: values read synchronously
  *   (`mirror`) are kept up to date by the process, methods that answer (`call`) and that do not (`send`)
  *   go over, and a FrameSource handed to it (`output`) is read from the process one frame at a time;
  * - its log goes to the core's log; the command list and running commands (slash commands) are the core's.
  *
- * If the process stops on its own, it is started again after a moment.
+ * If the process stops on its own, it is started again after a moment, and again (waiting longer each time) until
+ * it is up. Meanwhile mirrored values are null.
  */
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -32,9 +34,16 @@ export interface RemoteModuleOptions {
   spec: Record<string, RemoteServiceSpec>;
   /** Events whose payload's `at` is the process's performance.now(): moved onto the core's. */
   clockEvents?: readonly string[];
-  /** Wait before starting the process again after it stopped on its own (ms). */
+  /** Wait before starting the process again after it stopped on its own (ms), doubling up to a minute. */
   restartMs?: number;
+  /** The process stopped on its own: tells the core what that ended, by the last mirrored values (a call she was in). */
+  onLost?: (ctx: ModuleContext, mirrored: (service: string, member: string) => unknown) => void;
 }
+
+/** The longest wait before the process is started again, and how long it must have run for the wait to begin anew (ms). */
+const RESTART_MAX_MS = 60_000;
+/** Questions that tell the process's clock from the core's (the quickest answer counts). */
+const CLOCK_ASKS = 5;
 
 /** Messages to the process. */
 export type ToChild =
@@ -46,11 +55,13 @@ export type ToChild =
   | { t: 'frame'; id: number; frame: Uint8Array | null }
   | { t: 'commands'; list: unknown[] }
   | { t: 'exec-done'; id: number; lines: { err: boolean; line: string }[]; code: number }
+  | { t: 'clock'; at: number }
   | { t: 'stop' };
 
 /** Messages from the process. */
 export type FromChild =
   | { t: 'ready' }
+  | { t: 'clock'; at: number; here: number }
   | { t: 'failed'; message: string }
   | { t: 'emit'; name: string; payload: unknown }
   | { t: 'listen'; name: string }
@@ -78,6 +89,9 @@ export class RemoteModule implements NimbiModule {
   private ctx: ModuleContext | null = null;
   private started = false;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  private restarts = 0;
+  /** The core's performance.now() less the process's; null until known. */
+  private ahead: number | null = null;
 
   constructor(private readonly o: RemoteModuleOptions) {
     this.id = o.id;
@@ -112,8 +126,13 @@ export class RemoteModule implements NimbiModule {
         clearTimeout(t);
         done();
       });
-      c.send({ t: 'stop' } satisfies ToChild);
+      this.post({ t: 'stop' }, c);
     });
+  }
+
+  /** Sends to the process; one that is gone or going gets nothing (its exit says so). */
+  private post(m: ToChild, c = this.child): void {
+    if (c?.connected) c.send(m, () => {});
   }
 
   /** Starts the process and waits until the module in it has started (or says why it did not). */
@@ -121,35 +140,70 @@ export class RemoteModule implements NimbiModule {
     const ctx = this.ctx!;
     const child = fork(CHILD, [this.o.entry, this.o.exportName], { execArgv: tsxExecArgv(), serialization: 'advanced', stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     this.child = child;
+    this.ahead = null;
     return new Promise<void>((resolve, reject) => {
       let up = false;
+      let upAt = 0;
+      let asked = 0;
+      let quickest = Infinity;
+      const ask = () => {
+        asked++;
+        this.post({ t: 'clock', at: performance.now() }, child);
+      };
       child.on('message', (m: FromChild) => {
-        if (m.t === 'ready') {
+        if (m.t === 'ready') return ask(); // it is up once the clocks are known
+        if (m.t === 'clock') {
+          const now = performance.now();
+          if (now - m.at < quickest) {
+            quickest = now - m.at;
+            this.ahead = (m.at + now) / 2 - m.here;
+          }
+          if (asked < CLOCK_ASKS) return ask();
           up = true;
+          upAt = now;
           if (this.started) this.sendCommands();
-          for (const [k, src] of this.outputs) {
+          for (const k of this.outputs.keys()) {
             const [service, member] = k.split('.');
-            child.send({ t: 'output', service: service!, member: member! } satisfies ToChild);
-            void src;
+            this.post({ t: 'output', service: service!, member: member! }, child);
           }
           return resolve();
         }
         if (m.t === 'failed') return reject(new Error(m.message));
         this.onMessage(m);
       });
+      child.on('error', (e) => {
+        if (up) ctx.log.warn(`the ${this.id} process: ${e.message}`);
+        else reject(e);
+      });
       child.on('exit', (code) => {
+        const mine = this.child === child;
+        if (mine) this.child = null;
         if (!up) return reject(new Error(`the ${this.id} process stopped before it started (${code})`));
         for (const p of this.pending.values()) p.fail(new Error(`the ${this.id} process stopped`));
         this.pending.clear();
-        if (this.stopping || this.child !== child) return;
-        ctx.log.error(`the ${this.id} process stopped (${code}); starting it again`);
+        if (this.stopping || !mine) return;
+        if (performance.now() - upAt > RESTART_MAX_MS) this.restarts = 0;
+        const last = new Map(this.mirrors);
         this.mirrors.clear();
-        this.restartTimer = setTimeout(() => {
-          if (!this.stopping) this.launch().catch((e: unknown) => ctx.log.error(`${this.id}: could not start again`, e));
-        }, this.o.restartMs ?? 2000);
+        this.again(`stopped (${code})`);
+        this.o.onLost?.(ctx, (service, member) => last.get(service)?.[member] ?? null);
       });
-      child.send({ t: 'init', config: ctx.config, dataDir: ctx.dataDir, id: this.id, spec: this.o.spec, clockEvents: this.o.clockEvents ?? [] } satisfies ToChild);
+      this.post({ t: 'init', config: ctx.config, dataDir: ctx.dataDir, id: this.id, spec: this.o.spec, clockEvents: this.o.clockEvents ?? [] }, child);
     });
+  }
+
+  /** Starts the process again after a while, until it is up. */
+  private again(why: string): void {
+    if (this.stopping) return;
+    const wait = Math.min(RESTART_MAX_MS, (this.o.restartMs ?? 2000) * 2 ** this.restarts++);
+    this.ctx!.log.error(`the ${this.id} process ${why}; starting it again in ${Math.round(wait / 100) / 10} s`);
+    this.restartTimer = setTimeout(() => {
+      if (this.stopping) return;
+      this.launch().then(
+        () => this.ctx!.log.info(`the ${this.id} process runs again`),
+        (e: unknown) => this.again(`could not start (${e instanceof Error ? e.message : String(e)})`),
+      );
+    }, wait);
   }
 
   private onMessage(m: FromChild) {
@@ -158,7 +212,7 @@ export class RemoteModule implements NimbiModule {
       case 'emit': {
         let p = m.payload;
         // the process's clock onto the core's
-        if (this.o.clockEvents?.includes(m.name) && p && typeof p === 'object' && typeof (p as { at?: unknown }).at === 'number') p = { ...(p as object), at: (p as { at: number }).at - performance.timeOrigin };
+        if (this.o.clockEvents?.includes(m.name) && p && typeof p === 'object' && typeof (p as { at?: unknown }).at === 'number') p = { ...(p as object), at: this.ahead === null ? performance.now() : (p as { at: number }).at + this.ahead };
         ctx.bus.emit(m.name as never, p as never);
         return;
       }
@@ -166,7 +220,7 @@ export class RemoteModule implements NimbiModule {
         if (this.listening.has(m.name) || m.name === 'kernel.started') return;
         this.listening.add(m.name);
         ctx.bus.on(m.name as never, (payload: unknown) => {
-          this.child?.send({ t: 'event', name: m.name, payload } satisfies ToChild);
+          this.post({ t: 'event', name: m.name, payload });
         });
         return;
       case 'mirror':
@@ -185,7 +239,7 @@ export class RemoteModule implements NimbiModule {
       case 'frame': {
         const src = [...this.outputs.entries()].find(([k]) => k.startsWith(`${m.service}.`))?.[1];
         const f = src?.nextFrame() ?? null;
-        this.child?.send({ t: 'frame', id: m.id, frame: f } satisfies ToChild);
+        this.post({ t: 'frame', id: m.id, frame: f });
         return;
       }
       case 'exec': {
@@ -193,8 +247,8 @@ export class RemoteModule implements NimbiModule {
         void ctx.commands
           .exec(m.line, { permissions: new Set(m.permissions) } as never, { out: (line) => lines.push({ err: false, line }), err: (line) => lines.push({ err: true, line }) })
           .then(
-            (code) => this.child?.send({ t: 'exec-done', id: m.id, lines, code } satisfies ToChild),
-            (e: unknown) => this.child?.send({ t: 'exec-done', id: m.id, lines: [...lines, { err: true, line: String(e) }], code: 1 } satisfies ToChild),
+            (code) => this.post({ t: 'exec-done', id: m.id, lines, code }),
+            (e: unknown) => this.post({ t: 'exec-done', id: m.id, lines: [...lines, { err: true, line: String(e) }], code: 1 }),
           );
         return;
       }
@@ -203,8 +257,8 @@ export class RemoteModule implements NimbiModule {
 
   private sendCommands() {
     const list = this.ctx!.commands.list().map((c) => JSON.parse(JSON.stringify(c)) as unknown);
-    this.child?.send({ t: 'commands', list } satisfies ToChild);
-    this.child?.send({ t: 'event', name: 'kernel.started', payload: {} } satisfies ToChild);
+    this.post({ t: 'commands', list });
+    this.post({ t: 'event', name: 'kernel.started', payload: {} });
   }
 
   /** The object the core's modules use for one service. */
@@ -221,22 +275,22 @@ export class RemoteModule implements NimbiModule {
     for (const m of spec.call ?? []) {
       obj[m] = (...args: unknown[]) =>
         new Promise((ok, fail) => {
-          if (!this.child) return fail(new Error(`the ${this.id} process is not running`));
+          if (!this.child?.connected) return fail(new Error(`the ${this.id} process is not running`));
           const id = this.nextId++;
           this.pending.set(id, { ok, fail });
-          this.child.send({ t: 'call', id, service, member: m, args } satisfies ToChild);
+          this.post({ t: 'call', id, service, member: m, args });
         });
     }
     for (const m of spec.send ?? []) {
       obj[m] = (...args: unknown[]) => {
-        this.child?.send({ t: 'send', service, member: m, args } satisfies ToChild);
+        this.post({ t: 'send', service, member: m, args });
       };
     }
     if (spec.output) {
       const m = spec.output;
       obj[m] = (src: FrameSource) => {
         this.outputs.set(`${service}.${m}`, src);
-        this.child?.send({ t: 'output', service, member: m } satisfies ToChild);
+        this.post({ t: 'output', service, member: m });
       };
     }
     return obj;

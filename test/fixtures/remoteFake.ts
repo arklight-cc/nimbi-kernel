@@ -36,6 +36,7 @@ export function makeFake(): NimbiModule {
         bus.emit('test.frame', { bytes: f ? f.length : -1, first: f ? f[0] : -1 });
         bus.emit('voice.audio', { samples: new Float32Array([0.5, -0.5]), at: performance.now() });
       });
+      bus.on('test.die', () => process.exit(7));
       bus.on('kernel.started', async () => {
         const lines: string[] = [];
         const code = await ctx.commands.exec('echo hi there', { permissions: new Set(['observe']) } as never, { out: (l) => lines.push(l), err: (l) => lines.push(`!${l}`) });

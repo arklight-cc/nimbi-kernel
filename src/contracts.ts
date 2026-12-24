@@ -27,7 +27,8 @@ export interface VoiceService {
   setOutput(source: FrameSource): void;
 }
 
-export type VoiceLeaveReason = 'asked' | 'removed';
+/** lost: the driver's process stopped (it is started again; the call is joined again then). */
+export type VoiceLeaveReason = 'asked' | 'removed' | 'lost';
 
 /** A call with people in it: its id and name, and who is there (id, name shown now, whether the owner). */
 export type VoiceCall = { channelId: string; name: string; people: { id: string; name: string; owner: boolean }[] };
@@ -330,7 +331,7 @@ export interface HearingEvents {
   'hear.failed': { id: number; message: string; durationMs: number };
   /** Someone else in the call started an utterance. */
   'hear.other-start': { userId: string; name: string; at: number };
-  /** Someone else in the call finished an utterance, written down (text may be empty when it was only a sound, such as a cough). */
+  /** Someone else in the call finished an utterance, written down (text is empty when it was only a sound, such as a cough, or could not be written down). */
   'hear.other': HeardOther;
 }
 
