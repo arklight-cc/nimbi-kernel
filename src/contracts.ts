@@ -175,6 +175,19 @@ export interface TtsService {
   listVoices(signal?: AbortSignal): Promise<TtsVoice[]>;
 }
 
+// ---------- characterVoice: how the character sounds ----------
+
+/**
+ * How the character sounds, as her persona says it. Each speech engine reads its own part (its voice, how to speak);
+ * where the engine is and how it runs stay in the config.
+ */
+export interface CharacterVoiceService {
+  /** By engine (aivisspeech, voicevox, irodori, ...). */
+  readonly engines: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** The persona's folder of voice recordings, for engines that speak after one. Null when there is none. */
+  readonly recordingsDir: string | null;
+}
+
 // ---------- llm: language models ----------
 
 export type LlmMessage = { role: 'user' | 'assistant'; text: string };
