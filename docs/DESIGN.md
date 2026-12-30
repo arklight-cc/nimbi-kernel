@@ -291,6 +291,9 @@ Changed 2026-12-30: search services instead of a browser (the owner pointed to t
 4. Once nobody is talking, it tells what it found (in text: one more message). This is the one extra model call of a search.
 5. It keeps listening while searching. A stop word, the `stop` command or leaving the call cancels; being talked over does not. When a reply to something else is made first, the result goes with it. It stays for two minutes for questions about it.
 
+6. Speaking first with a topic (in a call, or one more message when nobody answers), the character may look up what it wonders about from the talk so far. It is told so only when it can, and not again within ten minutes of a search.
+7. Alone, it may look something up in place of the other things it does (at most twice a day): it writes only the search words, they are really searched, and what it did is written from what was found. When nothing was found, nothing is kept. It goes with its next replies and DMs like anything done alone.
+
 Reading a chosen page whole, muttering while searching and a browser view are not made.
 
 ### 7.2 Rules
