@@ -135,7 +135,7 @@ The shapes of the standard services and their events live in the kernel (`src/co
 | `voice` (the owner's audio in, audio out, join and leave) | app code: connect, listen, talk, pcm | Discord (`nimbi-discord`) |
 | `text` (DMs, channels, typing, reactions) | app main file | Discord (`nimbi-discord`) |
 | `stt` | `packages/stt` | sherpa-onnx (SenseVoice, Parakeet), OpenAI-compatible |
-| `tts` | `packages/tts` | AivisSpeech, VOICEVOX |
+| `tts` | `packages/tts` | AivisSpeech and VOICEVOX, Irodori-TTS, Style-Bert-VITS2, chibi-tts (a repository each) |
 | `llm` | `packages/llm` | OpenAI-compatible (OpenRouter, LM Studio, Ollama) |
 | `embed` | `packages/embed` | transformers.js (bge-m3) |
 | `turn` (end-of-turn detection) | app: turn, turn-worker | Smart Turn v3.2 (`nimbi-turn`) |
@@ -257,7 +257,8 @@ including other people's repositories.
 |---|---|
 | `nimbi-kernel` | the kernel: module loading, bus, services, config, logging, commands; later the window and permissions (with its message types). Also the project-wide docs (`docs/DESIGN.md`, `docs/HANDOFF.md`) |
 | `nimbi-stt` | speech recognition |
-| `nimbi-tts` | speech synthesis |
+| `nimbi-tts` | speech synthesis: what every engine shares (choosing, pace, jitter, stepping in, downloading voices) |
+| `nimbi-tts-voicevox`, `nimbi-tts-irodori`, `nimbi-tts-stylebert`, `nimbi-tts-chibi` | one speech engine each; they add themselves to `nimbi-tts` (the one thing besides the kernel they use), as the avatar engines do to `nimbi-body` |
 | `nimbi-llm` | language models |
 | `nimbi-embed` | text embeddings |
 | `nimbi-search` | web search (Exa, Parallel, Tavily, Firecrawl, TinyFish) |

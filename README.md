@@ -37,6 +37,10 @@ nimbi-desktop
 | [nimbi-turn](https://github.com/arklight-cc/nimbi-turn) | Whether the speaker has finished their turn |
 | [nimbi-stt](https://github.com/arklight-cc/nimbi-stt) | Speech recognition |
 | [nimbi-tts](https://github.com/arklight-cc/nimbi-tts) | Speech synthesis |
+| [nimbi-tts-voicevox](https://github.com/arklight-cc/nimbi-tts-voicevox) | Speech engine: AivisSpeech, VOICEVOX |
+| [nimbi-tts-irodori](https://github.com/arklight-cc/nimbi-tts-irodori) | Speech engine: Irodori-TTS |
+| [nimbi-tts-stylebert](https://github.com/arklight-cc/nimbi-tts-stylebert) | Speech engine: Style-Bert-VITS2 |
+| [nimbi-tts-chibi](https://github.com/arklight-cc/nimbi-tts-chibi) | Speech engine: chibi-tts |
 | [nimbi-audio-out](https://github.com/arklight-cc/nimbi-audio-out) | Playback mixing |
 | [nimbi-motion](https://github.com/arklight-cc/nimbi-motion) | How she moves, worked out from her events |
 | [nimbi-sway](https://github.com/arklight-cc/nimbi-sway) | How she moves, from the voices instead (runs a separate engine program; optional) |
