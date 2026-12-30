@@ -6,7 +6,7 @@
  *     interface NimbiServices { llm: LlmRegistry }
  *   }
  */
-import type { CharacterVoiceService, EmbedService, HearingService, LlmService, SpeechService, StatusService, SttService, TextService, TtsService, TurnService, VoiceService, VoicesService } from './contracts.ts';
+import type { CharacterVoiceService, EmbedService, HearingService, LlmService, SearchService, SpeechService, StatusService, SttService, TextService, TtsService, TurnService, VoiceService, VoicesService } from './contracts.ts';
 
 /** The standard services (src/contracts.ts). Modules add others the same way. */
 export interface NimbiServices {
@@ -20,6 +20,7 @@ export interface NimbiServices {
   characterVoice: CharacterVoiceService;
   llm: LlmService;
   embed: EmbedService;
+  search: SearchService;
   hearing: HearingService;
   speech: SpeechService;
 }

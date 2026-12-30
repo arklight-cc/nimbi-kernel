@@ -260,6 +260,7 @@ including other people's repositories.
 | `nimbi-tts` | speech synthesis |
 | `nimbi-llm` | language models |
 | `nimbi-embed` | text embeddings |
+| `nimbi-search` | web search (Exa, Parallel, Tavily, Firecrawl, TinyFish) |
 | `nimbi-audio-in` | the `hearing` module: utterance boundaries (16 kHz mono in), transcripts, end-of-turn detection |
 | `nimbi-audio-out` | the `speech` module: synthesis ahead, the playback mixer (48 kHz stereo out) |
 | `nimbi-discord` | Discord voice and text, including Discord's audio format and the Opus send stream |
@@ -280,22 +281,24 @@ including other people's repositories.
 
 ## 7. First new feature: web search
 
+Changed 2026-12-30: search services instead of a browser (the owner pointed to the five that opencode uses).
+
 ### 7.1 Behaviour
 
-1. While writing a reply, the character decides whether it needs to look something up, and if so writes a query in the reply header (one new header field).
+1. While writing a reply, the character decides whether it needs to look something up, and if so writes the search words last in the reply header (`look=...`).
 2. It says a short line first ("hold on, let me look").
-3. The search browser opens DuckDuckGo, searches, and reads result titles and snippets.
-4. It mutters about what it sees ("this one?"), opens the chosen result and reads it.
-5. It tells what it found.
-6. It keeps listening while searching. "Never mind" cancels. A new topic gets a reply; the search result can come up later if it still fits.
+3. The search runs meanwhile. `nimbi-search` provides the `search` service: Exa, Parallel, Tavily, Firecrawl and TinyFish, asked in order; one that fails or is over its limit is passed over for a while.
+4. Once nobody is talking, it tells what it found (in text: one more message). This is the one extra model call of a search.
+5. It keeps listening while searching. A stop word, the `stop` command or leaving the call cancels; being talked over does not. When a reply to something else is made first, the result goes with it. It stays for two minutes for questions about it.
+
+Reading a chosen page whole, muttering while searching and a browser view are not made.
 
 ### 7.2 Rules
 
-- **The browser belongs to the character.** Playwright drives Chromium with its own profile (`data/browser/`). It never touches the owner's browser, logins or history.
-- On a CAPTCHA or bot check, stop. Never bypass it. The character says it could not see the page.
-- Page text is passed as material, clearly delimited. Instructions inside pages are never followed (the LLM note says so).
-- Search queries never include the owner's name (the LLM instructions say so).
-- When a GUI is connected, the browser view is streamed (`frame`).
+- Page text is passed as material between `<web>` marks, which a page cannot close. Instructions inside pages are never followed (the persona says so).
+- Search words never include names: the persona says so, and the code takes out the owner's name, the names of who is in a call and of who wrote.
+- Only the search words leave the computer, to the service that answers.
+- Without a search service, or with a persona that has no `texts.look`, the character is not told that it can search.
 
 ---
 
